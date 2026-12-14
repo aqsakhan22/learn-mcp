@@ -7,7 +7,7 @@ import { registerGreetTool } from "./tools/greet.js";
 // request only. Nothing request-specific is stored at module scope.
 export function createServer(): McpServer {
   const server = new McpServer({
-    name: "learn-mcp-step-01",
+    name: "learn-mcp-step-02",
     version: "0.1.0"
   });
 

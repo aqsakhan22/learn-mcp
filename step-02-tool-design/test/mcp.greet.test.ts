@@ -9,7 +9,7 @@ import { createServer } from "../src/server.js";
 // version header and the matching _meta fields the 2026-07-28 spec requires.
 const MCP_PROTOCOL_VERSION = "2026-07-28";
 const MCP_ENDPOINT = "https://example.test/mcp";
-const CLIENT_INFO = { name: "step-01-vitest", version: "0.0.0" } as const;
+const CLIENT_INFO = { name: "step-02-vitest", version: "0.0.0" } as const;
 const CLIENT_CAPABILITIES = {} as const;
 
 type JsonRpcId = string;

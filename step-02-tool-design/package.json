@@ -1,12 +1,13 @@
 {
-  "name": "learn-mcp-step-01",
+  "name": "learn-mcp-step-02",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "typecheck": "wrangler types && tsc",
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "typecheck": "cf workers types && tsc",
     "test": "vitest run",
     "test:typecheck": "tsc -p test/tsconfig.json --noEmit"
   },
