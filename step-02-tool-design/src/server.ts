@@ -1,7 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/server";
 
-import { registerGetTimeTool } from "./tools/get-time.js";
-import { registerGreetTool } from "./tools/greet.js";
+import { registerCreateNoteTool } from "./tools/create-note.js";
+import { registerDeleteNoteTool } from "./tools/delete-note.js";
+import { registerGetNoteTool } from "./tools/get-note.js";
+import { registerListNotesTool } from "./tools/list-notes.js";
 
 // Per-request factory: builds a fresh MCP server and registers tools for that
 // request only. Nothing request-specific is stored at module scope.
@@ -11,8 +13,10 @@ export function createServer(): McpServer {
     version: "0.1.0"
   });
 
-  registerGreetTool(server);
-  registerGetTimeTool(server);
+  registerCreateNoteTool(server);
+  registerGetNoteTool(server);
+  registerListNotesTool(server);
+  registerDeleteNoteTool(server);
 
   return server;
 }
