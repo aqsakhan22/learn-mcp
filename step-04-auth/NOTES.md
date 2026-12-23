@@ -1,4 +1,5 @@
 # Step 04 notes
+Live MCP URL: https://learn-mcp-step-04.aqsakhan-dev.workers.dev/mcp
 
 ## Instruction 4: local Better Auth migration
 
@@ -32,3 +33,12 @@ the successful local migration. The remote D1 database was not touched.
   - 5 KB response-size limit, including responses without `Content-Length`
 - Verification: typecheck passed and 43 tests passed.
 
+## Project Defence
+
+Recording: https://drive.google.com/file/d/1OWbHYt1-N7oS0tMX3FhJUTYMfXNXTyUU/view?usp=sharing
+
+## Reflection
+
+- **What I learned:** I learned new concepts like OAuth, CIMD, server deployment, how data is stored in a database, authentication, authorization, and other new concepts that I implemented in this step.
+- **What was hard and how I got past it:** The hardest part was learning all this new information from scratch. I followed the lab and used ChatGPT guidance to understand how things work and implement them step by step.
+- **What I will learn next:** I want to understand more deeply how this system works, how to solve issues using commands and code, and the concepts behind those solutions.
