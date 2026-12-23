@@ -9,6 +9,7 @@ import {
   noteKey,
   type Note
 } from "../notes.js";
+import type { TrustedMcpContext } from "../mcp-auth.js";
 
 function errorResult(message: string) {
   return {
@@ -19,7 +20,8 @@ function errorResult(message: string) {
 
 export function registerCreateNoteTool(
   server: McpServer,
-  onNotesChanged: () => void = () => {}
+  onNotesChanged: () => void = () => {},
+  requestContext?: TrustedMcpContext,
 ): void {
   server.registerTool(
     "create_note",
@@ -37,6 +39,9 @@ export function registerCreateNoteTool(
       }
     },
     async ({ title, body, priority, tags }) => {
+      if (!requestContext) {
+        return errorResult("Forbidden (403): trusted request context is unavailable.");
+      }
       const notesKv = env.NOTES;
       if (!notesKv) {
         return errorResult(
@@ -54,7 +59,7 @@ export function registerCreateNoteTool(
       };
 
       try {
-        await notesKv.put(noteKey(note.id), JSON.stringify(note));
+        await notesKv.put(noteKey(requestContext, note.id), JSON.stringify(note));
       } catch {
         return errorResult(
           "Could not confirm the note was saved due to a temporary storage problem. Please try again, and use list_notes to check whether a similar note was already created before retrying."

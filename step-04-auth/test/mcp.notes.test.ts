@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { createServer } from "../src/server.js";
+import { resolveTrustedMcpContext } from "../src/mcp-auth.js";
 import {
   createNoteOutputSchema,
   deleteNoteOutputSchema,
@@ -18,6 +19,8 @@ const MCP_PROTOCOL_VERSION = "2026-07-28";
 const MCP_ENDPOINT = "https://example.test/mcp";
 const CLIENT_INFO = { name: "step-04-vitest", version: "0.0.0" } as const;
 const CLIENT_CAPABILITIES = {} as const;
+const TEST_CONTEXT = { userId: "test-user", companyId: "test-company", role: "member" } as const;
+const primitiveHandler = createSdkMcpHandler(() => createServer(() => {}, TEST_CONTEXT));
 
 type JsonRpcId = string;
 
@@ -227,9 +230,20 @@ async function callTool(
   toolName: string,
   args: Record<string, unknown>
 ): Promise<JsonRpcResponse> {
-  const response = await exports.default.fetch(
+  const response = await primitiveHandler.fetch(
     buildToolCallRequest({ id, toolName, arguments: args })
   );
+  expect(response.status).toBe(200);
+  return readRpcResponse(response);
+}
+
+async function callToolOn(
+  handler: ReturnType<typeof createSdkMcpHandler>,
+  id: JsonRpcId,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<JsonRpcResponse> {
+  const response = await handler.fetch(buildToolCallRequest({ id, toolName, arguments: args }));
   expect(response.status).toBe(200);
   return readRpcResponse(response);
 }
@@ -282,6 +296,72 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     await clearNotesKv();
   });
 
+  it("rejects a missing token with 401 and OAuth discovery information", async () => {
+    const response = await exports.default.fetch(
+      buildToolsListRequest(`req-auth-missing-${crypto.randomUUID()}`),
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toContain("resource_metadata");
+  });
+
+  it("rejects an invalid token with 401", async () => {
+    const request = buildToolsListRequest(`req-auth-invalid-${crypto.randomUUID()}`);
+    const headers = new Headers(request.headers);
+    headers.set("authorization", "Bearer definitely-invalid");
+
+    const response = await exports.default.fetch(new Request(request, { headers }));
+
+    expect(response.status).toBe(401);
+  });
+
+  it("returns 403 when verified claims do not include a company", async () => {
+    const result = await resolveTrustedMcpContext(
+      { sub: "user-1" },
+      async () => ({ role: "member" }),
+    );
+
+    expect(result).toBeInstanceOf(Response);
+    expect((result as Response).status).toBe(403);
+  });
+
+  it("returns 403 when the user is not a member of the claimed company", async () => {
+    const result = await resolveTrustedMcpContext(
+      { sub: "user-1", organizationId: "company-1" },
+      async () => null,
+    );
+
+    expect(result).toBeInstanceOf(Response);
+    expect((result as Response).status).toBe(403);
+  });
+
+  it("passes the current membership role into trusted MCP context", async () => {
+    const result = await resolveTrustedMcpContext(
+      { sub: "user-1", organizationId: "company-1" },
+      async (userId, companyId) => {
+        expect(userId).toBe("user-1");
+        expect(companyId).toBe("company-1");
+        return { role: "admin" };
+      },
+    );
+
+    expect(result).toEqual({ userId: "user-1", companyId: "company-1", role: "admin" });
+  });
+
+  it("looks up membership and role on every authenticated request", async () => {
+    let lookupCount = 0;
+    const roles = ["member", "admin"] as const;
+    const lookup = async () => ({ role: roles[lookupCount++] });
+    const claims = { sub: "user-1", organizationId: "company-1" };
+
+    const first = await resolveTrustedMcpContext(claims, lookup);
+    const second = await resolveTrustedMcpContext(claims, lookup);
+
+    expect(first).toEqual({ userId: "user-1", companyId: "company-1", role: "member" });
+    expect(second).toEqual({ userId: "user-1", companyId: "company-1", role: "admin" });
+    expect(lookupCount).toBe(2);
+  });
+
   it("creates a distinct McpServer instance on every createServer() call", () => {
     const first = createServer();
     const second = createServer();
@@ -292,7 +372,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
 
   it("discovers the four notes tools through tools/list", async () => {
     const rpc = await (async () => {
-      const response = await exports.default.fetch(
+      const response = await primitiveHandler.fetch(
         buildToolsListRequest(`req-list-${crypto.randomUUID()}`)
       );
       expect(response.status).toBe(200);
@@ -301,11 +381,62 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
 
     expect(rpc.error).toBeUndefined();
     const names = (rpc.result?.tools ?? []).map((tool) => tool.name).sort();
-    expect(names).toEqual(["create_note", "delete_note", "get_note", "list_notes"]);
+    expect(names).toEqual([
+      "create_note",
+      "delete_note",
+      "get_note",
+      "list_company_members",
+      "list_notes",
+    ]);
+  });
+
+  it("prevents one user from reading another user's note", async () => {
+    const companyId = `company-${crypto.randomUUID()}`;
+    const userA = createSdkMcpHandler(() =>
+      createServer(() => {}, { userId: "user-a", companyId, role: "member" }),
+    );
+    const userB = createSdkMcpHandler(() =>
+      createServer(() => {}, { userId: "user-b", companyId, role: "member" }),
+    );
+
+    try {
+      const created = await callToolOn(
+        userA,
+        `req-isolation-create-${crypto.randomUUID()}`,
+        "create_note",
+        { title: "Private note", body: "User A only" },
+      );
+      const noteId = (created.result?.structuredContent?.note as { id: string }).id;
+      const prefix = `org:${companyId}:user:user-a:note:`;
+      const stored = await env.NOTES.list({ prefix });
+      expect(stored.keys.map((entry) => entry.name)).toEqual([`${prefix}${noteId}`]);
+
+      const readByB = await callToolOn(
+        userB,
+        `req-isolation-read-${crypto.randomUUID()}`,
+        "get_note",
+        { id: noteId },
+      );
+      expectToolError(readByB, "No note was found");
+    } finally {
+      await userA.close();
+      await userB.close();
+    }
+  });
+
+  it("rejects list_company_members for a member with a 403-style error", async () => {
+    const result = await callTool(
+      `req-members-member-${crypto.randomUUID()}`,
+      "list_company_members",
+      {},
+    );
+
+    expectToolError(result, "Forbidden (403)");
+    expect(result.result?.structuredContent).toBeUndefined();
   });
 
   it("exposes exact approved annotations and output schemas via tools/list", async () => {
-    const response = await exports.default.fetch(
+    const response = await primitiveHandler.fetch(
       buildToolsListRequest(`req-list-meta-${crypto.randomUUID()}`)
     );
     expect(response.status).toBe(200);
@@ -377,6 +508,13 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
       }
       expect(outputSchema?.required).toEqual(expect.arrayContaining([...item.required]));
 
+      const inputSchema = tool?.inputSchema as
+        | { properties?: Record<string, unknown> }
+        | undefined;
+      for (const identityField of ["userId", "companyId", "organizationId", "role"]) {
+        expect(inputSchema?.properties?.[identityField]).toBeUndefined();
+      }
+
       // Ensure our local contract schema matches the same required top-level shape.
       const shape = (item.schema as unknown as { shape: Record<string, unknown> }).shape;
       for (const key of item.required) {
@@ -395,7 +533,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     const uri = `note://${note.id}`;
 
     const templates = await readRpcResponse(
-      await exports.default.fetch(
+      await primitiveHandler.fetch(
         buildResourceTemplatesListRequest(`req-resource-templates-${crypto.randomUUID()}`)
       )
     );
@@ -410,7 +548,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     );
 
     const listed = await readRpcResponse(
-      await exports.default.fetch(buildResourcesListRequest(`req-resources-${crypto.randomUUID()}`))
+      await primitiveHandler.fetch(buildResourcesListRequest(`req-resources-${crypto.randomUUID()}`))
     );
     expect(listed.error).toBeUndefined();
     expect(listed.result?.resources).toEqual(
@@ -424,7 +562,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     );
 
     const read = await readRpcResponse(
-      await exports.default.fetch(buildResourceReadRequest(`req-resource-read-${crypto.randomUUID()}`, uri))
+      await primitiveHandler.fetch(buildResourceReadRequest(`req-resource-read-${crypto.randomUUID()}`, uri))
     );
     expect(read.error).toBeUndefined();
     expect(read.result?.resources).toBeUndefined();
@@ -444,7 +582,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
   it("returns ResourceNotFoundError for a missing note resource", async () => {
     const uri = "note://00000000-0000-4000-8000-000000000000";
     const rpc = await readRpcResponse(
-      await exports.default.fetch(buildResourceReadRequest(`req-resource-missing-${crypto.randomUUID()}`, uri))
+      await primitiveHandler.fetch(buildResourceReadRequest(`req-resource-missing-${crypto.randomUUID()}`, uri))
     );
 
     expect(rpc.result).toBeUndefined();
@@ -456,7 +594,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     let localHandler!: ReturnType<typeof createSdkMcpHandler>;
     const events: string[] = [];
     localHandler = createSdkMcpHandler(() =>
-      createServer(() => localHandler.notify.resourcesChanged())
+      createServer(() => localHandler.notify.resourcesChanged(), TEST_CONTEXT)
     );
     const unsubscribe = localHandler.bus.subscribe((event) => events.push(event.kind));
 
@@ -497,7 +635,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
 
   it("lists summarize_notes with an optional tag argument", async () => {
     const rpc = await readRpcResponse(
-      await exports.default.fetch(
+      await primitiveHandler.fetch(
         buildPromptsListRequest(`req-prompts-list-${crypto.randomUUID()}`)
       )
     );
@@ -522,7 +660,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
 
   it("gets summarize_notes for all notes or an exact tag without side effects", async () => {
     const allNotes = await readRpcResponse(
-      await exports.default.fetch(
+      await primitiveHandler.fetch(
         buildPromptGetRequest(`req-prompt-all-${crypto.randomUUID()}`)
       )
     );
@@ -535,7 +673,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     expect(allText).toContain("get_note");
 
     const taggedNotes = await readRpcResponse(
-      await exports.default.fetch(
+      await primitiveHandler.fetch(
         buildPromptGetRequest(`req-prompt-tag-${crypto.randomUUID()}`, {
           tag: "pricing"
         })
@@ -551,7 +689,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
 
   it("rejects invalid summarize_notes tag arguments", async () => {
     const empty = await readRpcResponse(
-      await exports.default.fetch(
+      await primitiveHandler.fetch(
         buildPromptGetRequest(`req-prompt-empty-tag-${crypto.randomUUID()}`, {
           tag: "   "
         })
@@ -561,7 +699,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     expect(empty.error?.code).toBe(-32602);
 
     const overlong = await readRpcResponse(
-      await exports.default.fetch(
+      await primitiveHandler.fetch(
         buildPromptGetRequest(`req-prompt-long-tag-${crypto.randomUUID()}`, {
           tag: "x".repeat(33)
         })
@@ -780,7 +918,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
       expect(listedIds).toContain(id);
     }
     // Actual KV key ordering across pages (lexicographic by full key name).
-    const listedKeys = listedIds.map((id) => `note:${id}`);
+    const listedKeys = listedIds.map((id) => `org:test-company:user:test-user:note:${id}`);
     const sortedKeys = [...listedKeys].sort((a, b) => a.localeCompare(b));
     expect(listedKeys).toEqual(sortedKeys);
   });
@@ -876,7 +1014,7 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     // Repeated delete: no stored note remains and no data changes; response is a recoverable not-found.
     const secondDelete = await callTool(`req-del-second-${crypto.randomUUID()}`, "delete_note", { id });
     expectToolError(secondDelete, "Nothing was deleted");
-    const after = await env.NOTES.get(`note:${id}`, "text");
+    const after = await env.NOTES.get(`org:test-company:user:test-user:note:${id}`, "text");
     expect(after).toBeNull();
   });
 
@@ -994,11 +1132,12 @@ describe("Step 04 notes tools (MCP 2026-07-28 over Worker endpoint)", () => {
     expect(seenIds.size).toBe(10);
 
     // Verify all 10 are actually persisted in KV (distinct notes).
-    const listed = await env.NOTES.list({ prefix: "note:" });
+    const prefix = "org:test-company:user:test-user:note:";
+    const listed = await env.NOTES.list({ prefix });
     const persistedIds = listed.keys.map((k) => k.name);
     expect(persistedIds.length).toBe(10);
     for (const id of seenIds) {
-      expect(await env.NOTES.get(`note:${id}`, "text")).not.toBeNull();
+      expect(await env.NOTES.get(`${prefix}${id}`, "text")).not.toBeNull();
     }
   });
 });

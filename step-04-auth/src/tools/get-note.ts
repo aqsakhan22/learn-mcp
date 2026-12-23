@@ -8,6 +8,7 @@ import {
   noteKey,
   parseStoredNote
 } from "../notes.js";
+import type { TrustedMcpContext } from "../mcp-auth.js";
 
 function errorResult(message: string) {
   return {
@@ -16,7 +17,10 @@ function errorResult(message: string) {
   };
 }
 
-export function registerGetNoteTool(server: McpServer): void {
+export function registerGetNoteTool(
+  server: McpServer,
+  requestContext?: TrustedMcpContext,
+): void {
   server.registerTool(
     "get_note",
     {
@@ -33,6 +37,9 @@ export function registerGetNoteTool(server: McpServer): void {
       }
     },
     async ({ id }) => {
+      if (!requestContext) {
+        return errorResult("Forbidden (403): trusted request context is unavailable.");
+      }
       const notesKv = env.NOTES;
       if (!notesKv) {
         return errorResult(
@@ -42,7 +49,7 @@ export function registerGetNoteTool(server: McpServer): void {
 
       let raw: string | null;
       try {
-        raw = await notesKv.get(noteKey(id), "text");
+        raw = await notesKv.get(noteKey(requestContext, id), "text");
       } catch {
         return errorResult("Could not read the note right now. Please try again.");
       }

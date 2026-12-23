@@ -7,10 +7,12 @@ import {
   listNotesInputSchema,
   listNotesOutputSchema,
   noteKey,
+  notePrefix,
   parseStoredNote,
   toNoteSummary,
   type NoteSummary
 } from "../notes.js";
+import type { TrustedMcpContext } from "../mcp-auth.js";
 
 function errorResult(message: string) {
   return {
@@ -19,7 +21,10 @@ function errorResult(message: string) {
   };
 }
 
-export function registerListNotesTool(server: McpServer): void {
+export function registerListNotesTool(
+  server: McpServer,
+  requestContext?: TrustedMcpContext,
+): void {
   server.registerTool(
     "list_notes",
     {
@@ -36,6 +41,9 @@ export function registerListNotesTool(server: McpServer): void {
       }
     },
     async ({ limit, cursor }) => {
+      if (!requestContext) {
+        return errorResult("Forbidden (403): trusted request context is unavailable.");
+      }
       const notesKv = env.NOTES;
       if (!notesKv) {
         return errorResult(
@@ -44,12 +52,13 @@ export function registerListNotesTool(server: McpServer): void {
       }
 
       let listed: KVNamespaceListResult<unknown, string>;
+      const prefix = notePrefix(requestContext);
       try {
         // KV list returns keys in lexicographic key order. We follow that order
         // and use KV's own cursor for pagination (no newest-first resorting).
         listed = cursor
-          ? await notesKv.list({ prefix: "note:", limit, cursor })
-          : await notesKv.list({ prefix: "note:", limit });
+          ? await notesKv.list({ prefix, limit, cursor })
+          : await notesKv.list({ prefix, limit });
       } catch {
         if (cursor) {
           return errorResult(
@@ -59,7 +68,7 @@ export function registerListNotesTool(server: McpServer): void {
         return errorResult("Could not list notes right now. Please try again.");
       }
 
-      const noteKeys = listed.keys.filter((entry) => isNoteKey(entry.name));
+      const noteKeys = listed.keys.filter((entry) => isNoteKey(entry.name, requestContext));
 
       let values: Map<string, string | null>;
       try {
@@ -78,7 +87,7 @@ export function registerListNotesTool(server: McpServer): void {
           continue;
         }
         const note = parseStoredNote(raw);
-        if (note && entry.name === noteKey(note.id)) {
+        if (note && entry.name === noteKey(requestContext, note.id)) {
           notes.push(toNoteSummary(note));
         }
       }

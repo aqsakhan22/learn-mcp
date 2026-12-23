@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { TrustedMcpContext } from "./mcp-auth.js";
+
 export const NOTE_ID_MAX_LENGTH = 100;
 export const NOTE_TITLE_MAX_LENGTH = 100;
 export const NOTE_BODY_MAX_LENGTH = 500;
@@ -147,12 +149,22 @@ export const listNotesOutputSchema = z.object({
   hasMore: z.boolean().describe("Whether more notes are available after this page.")
 });
 
-export function noteKey(id: string): string {
-  return `note:${id}`;
+export function notePrefix(context: Pick<TrustedMcpContext, "companyId" | "userId">): string {
+  return `org:${context.companyId}:user:${context.userId}:note:`;
 }
 
-export function isNoteKey(key: string): boolean {
-  return key.startsWith("note:");
+export function noteKey(
+  context: Pick<TrustedMcpContext, "companyId" | "userId">,
+  id: string,
+): string {
+  return `${notePrefix(context)}${id}`;
+}
+
+export function isNoteKey(
+  key: string,
+  context: Pick<TrustedMcpContext, "companyId" | "userId">,
+): boolean {
+  return key.startsWith(notePrefix(context));
 }
 
 export function toNoteSummary(note: Note): NoteSummary {

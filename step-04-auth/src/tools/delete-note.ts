@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 
 import { deleteNoteInputSchema, deleteNoteOutputSchema, noteKey } from "../notes.js";
+import type { TrustedMcpContext } from "../mcp-auth.js";
 
 function errorResult(message: string) {
   return {
@@ -12,7 +13,8 @@ function errorResult(message: string) {
 
 export function registerDeleteNoteTool(
   server: McpServer,
-  onNotesChanged: () => void = () => {}
+  onNotesChanged: () => void = () => {},
+  requestContext?: TrustedMcpContext,
 ): void {
   server.registerTool(
     "delete_note",
@@ -30,6 +32,9 @@ export function registerDeleteNoteTool(
       }
     },
     async ({ id }) => {
+      if (!requestContext) {
+        return errorResult("Forbidden (403): trusted request context is unavailable.");
+      }
       const notesKv = env.NOTES;
       if (!notesKv) {
         return errorResult(
@@ -39,7 +44,7 @@ export function registerDeleteNoteTool(
 
       let existing: string | null;
       try {
-        existing = await notesKv.get(noteKey(id), "text");
+        existing = await notesKv.get(noteKey(requestContext, id), "text");
       } catch {
         return errorResult("Could not check the note right now. Please try again.");
       }
@@ -51,7 +56,7 @@ export function registerDeleteNoteTool(
       }
 
       try {
-        await notesKv.delete(noteKey(id));
+        await notesKv.delete(noteKey(requestContext, id));
       } catch {
         return errorResult(`Could not delete note "${id}" right now. Please try again.`);
       }

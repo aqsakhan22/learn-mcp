@@ -4,11 +4,12 @@ import { env } from "cloudflare:workers";
 import {
   formatNoteText,
   getNoteInputSchema,
-  isNoteKey,
   noteKey,
+  notePrefix,
   parseStoredNote,
   type Note
 } from "../notes.js";
+import type { TrustedMcpContext } from "../mcp-auth.js";
 
 const NOTE_RESOURCE_TEMPLATE = "note://{id}";
 
@@ -16,7 +17,7 @@ function noteResourceUri(id: string): string {
   return `note://${id}`;
 }
 
-async function listNoteResources(): Promise<{
+async function listNoteResources(requestContext: TrustedMcpContext): Promise<{
   resources: Array<{
     uri: string;
     name: string;
@@ -36,11 +37,10 @@ async function listNoteResources(): Promise<{
 
   do {
     const listed = cursor
-      ? await env.NOTES.list({ prefix: "note:", cursor })
-      : await env.NOTES.list({ prefix: "note:" });
+      ? await env.NOTES.list({ prefix: notePrefix(requestContext), cursor })
+      : await env.NOTES.list({ prefix: notePrefix(requestContext) });
     const values = await Promise.all(
       listed.keys
-        .filter((entry) => isNoteKey(entry.name))
         .map(async (entry) => {
           const raw = await env.NOTES.get(entry.name, "text");
           return raw === null ? null : parseStoredNote(raw);
@@ -68,22 +68,30 @@ function missingResource(uri: URL): ResourceNotFoundError {
   return new ResourceNotFoundError(uri.href, `Note resource ${uri.href} was not found.`);
 }
 
-export function registerNoteResources(server: McpServer): void {
+export function registerNoteResources(
+  server: McpServer,
+  requestContext?: TrustedMcpContext,
+): void {
   server.registerResource(
     "notes",
-    new ResourceTemplate(NOTE_RESOURCE_TEMPLATE, { list: () => listNoteResources() }),
+    new ResourceTemplate(NOTE_RESOURCE_TEMPLATE, {
+      list: () => requestContext ? listNoteResources(requestContext) : { resources: [] },
+    }),
     {
       title: "Stockroom notes",
       description: "Read-only Stockroom account notes.",
       mimeType: "text/plain"
     },
     async (uri, variables) => {
+      if (!requestContext) {
+        throw missingResource(uri);
+      }
       const parsedId = getNoteInputSchema.safeParse({ id: variables.id });
       if (!parsedId.success) {
         throw missingResource(uri);
       }
 
-      const raw = await env.NOTES.get(noteKey(parsedId.data.id), "text");
+      const raw = await env.NOTES.get(noteKey(requestContext, parsedId.data.id), "text");
       const note: Note | null = raw === null ? null : parseStoredNote(raw);
       if (!note) {
         throw missingResource(uri);
