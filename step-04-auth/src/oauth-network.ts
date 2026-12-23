@@ -10,14 +10,39 @@ export const fetchClientMetadataResource: ClientMetadataResourceFetch =
     if (url.protocol !== "https:") {
       throw new TypeError("CIMD metadata URL must use HTTPS");
     }
-
+if (url.hostname !== "chatgpt.com") {
+  throw new TypeError(
+    "CIMD metadata host is not allowed",
+  );
+}
     const response = await fetch(request, {
       redirect: "manual",
+      signal: AbortSignal.timeout(5_000),
+
     });
 
     if (REDIRECT_STATUSES.has(response.status)) {
       throw new TypeError("CIMD metadata redirects are not allowed");
     }
+const contentLength = response.headers.get("content-length");
 
+if (
+  contentLength !== null &&
+  Number(contentLength) > 5 * 1024
+) {
+  throw new TypeError(
+    "CIMD metadata document exceeds the 5 KB size limit",
+  );
+}
+
+if (contentLength === null) {
+  const body = await response.clone().arrayBuffer();
+
+  if (body.byteLength > 5 * 1024) {
+    throw new TypeError(
+      "CIMD metadata document exceeds the 5 KB size limit",
+    );
+  }
+}
     return response;
   };

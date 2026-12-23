@@ -16,3 +16,19 @@ The migration ran against local D1 only. It created these tables:
 
 The temporary development-only migration route was removed immediately after
 the successful local migration. The remote D1 database was not touched.
+
+## Instruction 8 — Security Review
+
+- Token validation: MCP requests use `requireMcpAuth`; trusted `userId` and `companyId` come from verified token claims, and the current role is re-checked from D1 on every request.
+- Redirect URIs: custom consent UI does not construct arbitrary client callback URLs; OAuth consent/redirect handling is delegated to Better Auth.
+- Secret handling: `BETTER_AUTH_SECRET` is stored as a Cloudflare secret and no secret value is committed to source control.
+- CORS: no custom permissive CORS headers were added.
+- CIMD metadata fetcher hardened:
+  - HTTPS only
+  - `chatgpt.com` allowlist
+  - rejects redirects: 301, 302, 303, 307, 308
+  - allows 304 Not Modified
+  - 5-second timeout
+  - 5 KB response-size limit, including responses without `Content-Length`
+- Verification: typecheck passed and 43 tests passed.
+
