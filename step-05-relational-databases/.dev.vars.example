@@ -1,0 +1,3 @@
+BETTER_AUTH_SECRET=replace-with-your-own-secret
+DATABASE_URL=postgresql://replace-with-step-05-dev-connection-string
+DATABASE_TARGET=step-05-dev
