@@ -11,7 +11,12 @@ export default defineConfig({
       AUTH_DB: bindings.d1({
         id: "c781b8b5-0cf2-4305-b319-8962b06b248b",
       }),
-      DATABASE_URL: bindings.secret(),
+      HYPERDRIVE: bindings.hyperdrive({
+        id: "ef6c1f4d39254e68a50c619bf9132663",
+        dev: {
+          connectionString: process.env.HYPERDRIVE_LOCAL_CONNECTION_STRING,
+        },
+      }),
       BETTER_AUTH_SECRET: bindings.secret(),
       BETTER_AUTH_URL: bindings.text(
         "https://learn-mcp-step-06.aqsakhan-dev.workers.dev",

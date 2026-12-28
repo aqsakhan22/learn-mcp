@@ -4,18 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
+    "dev": "tsx scripts/start-dev.ts",
     "build": "cf build",
     "deploy": "cf deploy",
     "db:migrate": "tsx scripts/migrate.ts",
     "demo:flat-sales": "tsx scripts/demo-flat-sales.ts",
-    "typecheck": "cf workers types && tsc && tsc --ignoreConfig --noEmit --target ES2022 --module preserve --moduleResolution bundler --strict --isolatedModules --skipLibCheck --types node scripts/verify-tenant-constraints.ts scripts/verify-connector-role.ts scripts/seed-company.ts scripts/test-business-tools.ts scripts/migrate.ts scripts/target-environment.ts scripts/load-target-environment.ts",
+    "typecheck": "cf workers types && tsc && tsc --ignoreConfig --noEmit --target ES2022 --module preserve --moduleResolution bundler --strict --isolatedModules --skipLibCheck --types node scripts/verify-tenant-constraints.ts scripts/verify-connector-role.ts scripts/seed-company.ts scripts/test-business-tools.ts scripts/test-order-tools.ts scripts/migrate.ts scripts/target-environment.ts scripts/load-target-environment.ts scripts/local-development.ts scripts/start-dev.ts",
     "test": "vitest run",
     "test:typecheck": "tsc -p test/tsconfig.json --noEmit",
     "test:tenant-constraints": "tsx scripts/verify-tenant-constraints.ts",
     "test:connector-role": "tsx scripts/verify-connector-role.ts",
     "seed:company": "tsx scripts/seed-company.ts",
-    "test:business-tools": "tsx scripts/test-business-tools.ts"
+    "test:business-tools": "tsx scripts/test-business-tools.ts",
+    "test:order-tools": "tsx scripts/test-order-tools.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "^1.7.31",

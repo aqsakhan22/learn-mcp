@@ -29,6 +29,7 @@ const schema = {
       { name: "product_id", type: "text", nullable: false, constraints: ["PRIMARY KEY"] },
       { name: "product_name", type: "text", nullable: false, constraints: [] },
       { name: "category_id", type: "text", nullable: false, constraints: ["FOREIGN KEY"] },
+      { name: "current_unit_price", type: "numeric(12,2)", nullable: true, constraints: ["CHECK (current_unit_price >= 0)"] },
     ], primaryKey: ["org_id", "product_id"], foreignKeys: [{ columns: ["org_id", "category_id"], references: "categories(org_id, category_id)" }], uniqueConstraints: [["org_id", "product_name"]] },
     { name: "orders", columns: [
       { name: "org_id", type: "text", nullable: false, constraints: ["PRIMARY KEY", "FOREIGN KEY"] },

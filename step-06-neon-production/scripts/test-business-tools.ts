@@ -284,7 +284,7 @@ async function main(): Promise<void> {
   const regression = `business-tools-regression-${randomUUID()}`;
   const precision = `business-tools-precision-${randomUUID()}`;
 
-  await withDatabase({ DATABASE_URL: process.env.DATABASE_URL ?? "" }, async (client) => {
+  await withDatabase({ HYPERDRIVE: { connectionString: process.env.DATABASE_URL } }, async (client) => {
     await client.query("BEGIN");
     try {
       for (const question of questions) {

@@ -18,7 +18,7 @@ export function registerAnswerBusinessQuestionTool(server: McpServer, requestCon
   }, async ({ question }) => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {
-      const rows = await withDatabase({ DATABASE_URL: env.DATABASE_URL }, (client) => runBusinessQuestion(client, question, requestContext.companyId));
+      const rows = await withDatabase({ HYPERDRIVE: env.HYPERDRIVE }, (client) => runBusinessQuestion(client, question, requestContext.companyId));
       const value = { question, rows };
       return { content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value };
     } catch { return errorResult("Unable to answer the business question from the company database."); }

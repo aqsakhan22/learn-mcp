@@ -19,14 +19,22 @@ async function body(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 
-describe("Prompt 6 read-only business tools", () => {
+describe("Prompt 4 read-only business tools", () => {
   it("discovers describe_schema and answer_business_question as read-only tools", async () => {
     const response = await handler.fetch(request("list", "tools/list", {}));
     const json = await body(response);
-    const tools = (json.result as { tools: Array<{ name: string; annotations?: { readOnlyHint?: boolean } }> }).tools;
+    const tools = (json.result as { tools: Array<{ name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean } }> }).tools;
     expect(tools.find((tool) => tool.name === "describe_schema")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((tool) => tool.name === "answer_business_question")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((tool) => tool.name === "compare_designs")?.annotations?.readOnlyHint).toBe(true);
+    expect(tools.find((tool) => tool.name === "list_orders")?.annotations?.readOnlyHint).toBe(true);
+    expect(tools.find((tool) => tool.name === "get_sales_summary")?.annotations?.readOnlyHint).toBe(true);
+    expect(tools.find((tool) => tool.name === "create_order")?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
   });
 
   it("returns the reviewed five-table schema without database metadata", async () => {
@@ -49,6 +57,35 @@ describe("Prompt 6 read-only business tools", () => {
   it("rejects unexpected compare_designs arguments before database access", async () => {
     const response = await handler.fetch(request("compare-invalid", "tools/call", {
       name: "compare_designs", arguments: { organizationId: "not-accepted" },
+    }));
+    const json = await body(response);
+    expect(json.error ?? (json.result as { isError?: boolean }).isError).toBeTruthy();
+  });
+
+  it("rejects organization IDs and invalid list filters before database access", async () => {
+    const response = await handler.fetch(request("list-invalid", "tools/call", {
+      name: "list_orders", arguments: { organizationId: "must-not-be-accepted", pageSize: 0 },
+    }));
+    const json = await body(response);
+    expect(json.error ?? (json.result as { isError?: boolean }).isError).toBeTruthy();
+  });
+
+  it("rejects invalid summary grouping before database access", async () => {
+    const response = await handler.fetch(request("summary-invalid", "tools/call", {
+      name: "get_sales_summary", arguments: { groupBy: "arbitrary_sql" },
+    }));
+    const json = await body(response);
+    expect(json.error ?? (json.result as { isError?: boolean }).isError).toBeTruthy();
+  });
+
+  it("rejects unexpected create_order fields before database access", async () => {
+    const response = await handler.fetch(request("create-invalid", "tools/call", {
+      name: "create_order",
+      arguments: {
+        customerId: "customer",
+        organizationId: "must-not-be-accepted",
+        items: [{ productId: "product", quantity: 1, unitPrice: 1 }],
+      },
     }));
     const json = await body(response);
     expect(json.error ?? (json.result as { isError?: boolean }).isError).toBeTruthy();

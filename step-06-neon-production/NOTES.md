@@ -241,9 +241,121 @@ verification all passed. The temporary password and CLI response files were
 removed. The final production connector URL is retained outside the
 repository in a separate mode-600 local file from the development credential.
 
-Hyperdrive has not been created. The ignored `hyperdrive.json` now contains
-the production Neon host/database, connector role, password placeholder and
-`caching.disabled=true`. The learner must replace the placeholder privately
-and run the documented `npx cf hyperdrive create --body "$(cat
-hyperdrive.json)"` command in an authenticated terminal, then provide only
-the resulting Hyperdrive ID for the later binding step.
+### Prompt 3 Hyperdrive binding and local development
+
+The existing production Hyperdrive configuration was created manually through
+the Cloudflare Dashboard, not through the repository's official CLI creation
+workflow. Its ID is bound in `cloudflare.config.ts` using the installed `cf`
+1.0.0 API, and the compatibility date remains `2026-12-28`. The configuration
+is `learn-mcp-step-06-prod` with query caching disabled and a 20-connection
+origin limit. Query caching disabled was verified through the `cf` CLI; the
+CLI reported `caching.disabled=true` for the existing configuration.
+
+The Worker runtime now uses only `HYPERDRIVE.connectionString`. The old
+`DATABASE_URL` Worker binding was removed. `DATABASE_URL` remains available
+only to the owner-based migration and trusted administration scripts, so
+production owner credentials are not a runtime fallback.
+
+`npm run dev` now reads the development connector URL only from the protected
+mode-600 file `/private/tmp/step06-dev-connector.env`. Before starting `cf
+dev`, it connects without printing the credential and verifies the expected
+`step-06-dev` Neon branch ID, the
+`learn_mcp_step_06_connector` role and `rolbypassrls=false`. Missing, wrong or
+unsafe credentials fail closed. The verified URL is injected only as the
+local Hyperdrive development connection string; it is never written to
+`cloudflare.config.ts`, committed or used as a production fallback.
+
+Prompt 3 implementation validation passed:
+
+- `npm run typecheck`
+- `npm run test:typecheck`
+- `npm run build`
+
+The full Vitest suite remains blocked in this environment by the Cloudflare
+local worker pool's localhost listener permission (`listen EPERM`); an earlier
+run without the injected development binding also correctly failed closed with
+`Hyperdrive binding "HYPERDRIVE" must define dev.connectionString`.
+
+## Prompt 4 list and summary tools
+
+Prompt 4 adds two read-only tools. `list_orders` accepts inclusive `from` and
+`to` dates, `customerId`, `productId`, a page size capped at 50 and a
+base64url cursor. The cursor contains the normalized filters and the last
+`(order_date, order_id)` key, so a cursor cannot be reused with different
+filters. PostgreSQL performs deterministic keyset pagination in descending
+order-date and order-ID order, and the response includes `hasMore`,
+`truncated`, `returned`, `pageSize` and `nextCursor` metadata.
+
+`get_sales_summary` groups by month, product or customer, with date filters
+and a result limit capped at 50. All totals are calculated in PostgreSQL from
+historical `order_items.unit_price * quantity` values. Numeric totals are
+returned as strings so precision is not lost when they cross the MCP JSON
+boundary. Both tools use the verified company context, explicit `org_id`
+predicates in business joins and parameterized SQL; neither accepts an
+organization ID from the model.
+
+Added validation:
+
+- `npm run typecheck` passed.
+- `npm run test:typecheck` passed.
+- `npm run build` passed.
+- `npm run test:order-tools -- --target step-06-dev` passed. Its Prompt 4 and
+  Prompt 5 fixtures are isolated to the development branch and cleaned up.
+- `npm run test:business-tools -- --target step-06-dev` passed.
+- `git diff --check` passed.
+
+The full Vitest Worker suite did not pass or fail application assertions: it
+stopped during Worker startup because the installed Workerd supports only
+through compatibility date `2026-12-22`, while this step must preserve
+`2026-12-28`. No compatibility date, dependency or runtime flag was changed.
+
+## Prompt 5 create-order tool
+
+Prompt 5 adds `create_order` with a strict Zod schema. The input accepts only a
+bounded item list, customer ID, product IDs, positive integer quantities and an
+optional ISO order date. Unexpected organization IDs and unit prices are
+rejected; organization identity comes only from the trusted request context.
+
+Migration `007_add_current_product_price.sql` adds the nullable trusted
+`products.current_unit_price NUMERIC(12,2)` column on `step-06-dev` only. It
+does not populate persistent prices. The tool verifies the customer and every
+product under the trusted organization, rejects missing products or missing
+current prices as recoverable errors, and never infers prices from historical
+orders.
+
+Order creation uses one client and one transaction. It inserts the order and
+all order items with explicit tenant predicates, snapshots the trusted current
+price into each `order_items.unit_price`, calculates the total in PostgreSQL,
+preserves numeric values as strings, commits before returning, and rolls back
+on ordinary failures. A failed commit is reported as an uncertain outcome and
+is never automatically retried. New orders are not dual-written to
+`staging.flat_sales`; `compare_designs` now documents that historical flat
+data remains preserved and may differ from live normalized-only orders.
+
+The tool uses the approved write annotations:
+`readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false` and
+`openWorldHint=false`.
+
+Prompt 5 validation passed:
+
+- `npm run db:migrate -- --target step-06-dev` applied migration 007 only.
+- `npm run test:order-tools -- --target step-06-dev` passed, including
+  successful creation, historical price snapshots, invalid inputs, missing
+  prices, cross-tenant access, unexpected fields, rollback after a partial
+  insertion failure, precision and compare-designs coverage.
+- `npm run test:business-tools -- --target step-06-dev` passed, preserving the
+  existing business-tool regression behavior.
+- `npm run typecheck` passed.
+- `npm run test:typecheck` passed.
+- `npm run build` passed.
+- `git diff --check` passed.
+
+The full Vitest Worker suite remains separately blocked before application
+tests run: the installed Workerd supports only through compatibility date
+`2026-12-22`, while this step must preserve `2026-12-28`. No compatibility
+date, dependency, runtime flag or architectural integration was changed, and
+the blocked Worker suite is not claimed as passed.
+
+No production business data was accessed, no production migration was run, no
+cloud resource was created, and nothing was deployed, committed or pushed.
+Prompt 6 has not started.

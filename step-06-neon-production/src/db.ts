@@ -1,15 +1,19 @@
 import { Client } from "pg";
 
-type DatabaseEnv = { DATABASE_URL?: string };
+type DatabaseEnv = {
+  HYPERDRIVE?: {
+    connectionString?: string;
+  };
+};
 
-/** Run one operation against Neon using a request-scoped client. */
+/** Run one operation against Neon through the bound Hyperdrive connection. */
 export async function withDatabase<T>(
   environment: DatabaseEnv,
   operation: (client: Client) => Promise<T>,
 ): Promise<T> {
-  const connectionString = environment.DATABASE_URL;
+  const connectionString = environment.HYPERDRIVE?.connectionString;
   if (typeof connectionString !== "string" || connectionString.length === 0) {
-    throw new Error("DATABASE_URL is not configured.");
+    throw new Error("HYPERDRIVE.connectionString is not configured.");
   }
 
   const client = new Client({ connectionString });

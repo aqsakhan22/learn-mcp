@@ -13,9 +13,9 @@ were not modified. The official Step 06 `README.md` is preserved unchanged.
 | --- | --- |
 | 1. Copy the step and initialize authentication | Complete. Step 06 source/config was copied, the dedicated D1 schema was initialized and verified. |
 | 2. Plan production data access | Complete as an approved architecture and documented in `NOTES.md`. |
-| 3. Add branches, connector role and Hyperdrive | Partially complete. Neon branches, migrations 001–006 and connector credentials are complete. Hyperdrive creation and binding remain. |
-| 4. Build list and summary tools | Not started. |
-| 5. Build `create_order` | Not started. A trusted current product-price design is still required. |
+| 3. Add branches, connector role and Hyperdrive | Complete. Neon branches, migrations 001–006, connector credentials, the existing production Hyperdrive and the local Hyperdrive binding are verified. |
+| 4. Build list and summary tools | Complete. `list_orders` and `get_sales_summary` use bounded, tenant-scoped, parameterized PostgreSQL queries with pagination and aggregation tests on `step-06-dev`. |
+| 5. Build `create_order` | Complete. Strict validation, trusted current-price snapshots, transactional writes, rollback coverage and approved write annotations are implemented and tested on `step-06-dev`. |
 | 6. Add row-level security and security tests | Not started. The approved plan includes transaction-local tenant context, RLS, data matrix tests and query-level checks. |
 | 7. Deploy and test | Not complete. Production migrations and credentials are ready, but Hyperdrive, deployment and Claude/ChatGPT testing remain. |
 
@@ -30,8 +30,7 @@ The repository README is the source of truth for the exact prompt sequence.
 - D1 authentication database: `learn-mcp-step-06-auth`
 - D1 database ID: `c781b8b5-0cf2-4305-b319-8962b06b248b`
 - D1 is used only for Better Auth data.
-- `cloudflare.config.ts` still has the D1 binding and secret bindings, but no
-  Hyperdrive binding yet.
+- `cloudflare.config.ts` has the D1, Hyperdrive and authentication bindings.
 
 ### Neon
 
@@ -122,14 +121,21 @@ not reuse either temporary password.
 
 ## Hyperdrive state and remaining setup
 
-`hyperdrive.json` is ignored and currently contains the production Neon host,
+The existing production Hyperdrive configuration was created manually through
+the Cloudflare Dashboard rather than through the official CLI creation
+workflow. Its ID is bound in `cloudflare.config.ts`. Query caching is disabled
+and this was verified through the `cf` CLI.
+
+`hyperdrive.json` remains ignored and contains the production Neon host,
 database, connector role, a password placeholder and:
 
 ```json
 "caching": { "disabled": true }
 ```
 
-No password is stored in the repository. No Hyperdrive resource exists yet.
+No password is stored in the repository. The existing Hyperdrive resource is
+already bound; `hyperdrive.json` is retained only as the ignored creation
+request record until the learner removes it.
 The official repository guide is
 [docs/cloudflare-cli-with-your-agent.md](../docs/cloudflare-cli-with-your-agent.md),
 section “Hyperdrive: the command you run”.
@@ -139,7 +145,8 @@ On the home MacBook:
 1. Open `hyperdrive.json` locally and replace only the password placeholder
    with the production connector password from the protected local credential
    store. Do not paste it into chat or source code.
-2. In the Step 06 directory, with Cloudflare authentication active, run:
+2. If the resource ever needs to be recreated with explicit approval, in the
+   Step 06 directory, with Cloudflare authentication active, run:
 
    ```bash
    npx cf hyperdrive create --body "$(cat hyperdrive.json)"
@@ -147,7 +154,7 @@ On the home MacBook:
 
 3. Provide only the returned Hyperdrive ID for review.
 4. Bind that ID in `cloudflare.config.ts` using the installed `cf` config API.
-   Verify the exact binding syntax before editing; do not guess it.
+   The current binding is already configured as `HYPERDRIVE`.
 5. Disable caching explicitly with the installed CLI if creation does not
    preserve the request body setting:
 
@@ -155,10 +162,12 @@ On the home MacBook:
    npx cf hyperdrive edit <HYPERDRIVE_ID> --caching-disabled
    ```
 
-6. Move the Worker from direct `DATABASE_URL` access to the Hyperdrive
-   binding as required by the README. Remove the temporary deployed
-   `DATABASE_URL` secret only after the Hyperdrive path is verified.
-7. Delete `hyperdrive.json` after the ID is recorded and the binding is
+6. The Worker now uses only `HYPERDRIVE.connectionString`; `DATABASE_URL`
+   remains for owner-based migration and trusted administration scripts only.
+7. `npm run dev` verifies the protected development connector file,
+   development branch and restricted role before starting local Cloudflare
+   development. It never falls back to production or owner credentials.
+8. Delete `hyperdrive.json` after the ID is recorded and the binding is
    configured.
 
 ### Safer CLI input assessment
@@ -177,17 +186,38 @@ unsupported `--password-stdin` option.
 
 ### Prompt 4
 
-Implement `list_orders` with strict filters and cursor pagination, and
-`get_sales_summary` with bounded month/product/customer summaries. Use the
-connector/Hyperdrive path and keep responses small.
+Complete. `list_orders` has strict date, customer and product filters,
+deterministic keyset pagination, filter-bound cursors and bounded responses.
+`get_sales_summary` has bounded month/product/customer summaries using
+historical order-item prices and PostgreSQL numeric aggregation. The dedicated
+development-branch database tests passed and roll back their fixtures.
+
+The full Worker/Vitest suite remains blocked before test execution by the
+installed Workerd runtime rejecting compatibility date `2026-12-28` because it
+supports only through `2026-12-22`.
 
 ### Prompt 5
 
-Implement `create_order` with strict validation, a transaction and trusted
-current product prices. The current `products` schema has no trusted current
-price column. Do not accept a model-supplied price or infer a current price
-from historical `order_items.unit_price`; obtain approval for the required
-price-data migration/design first.
+Complete. `007_add_current_product_price.sql` adds a nullable
+`products.current_unit_price NUMERIC(12,2)` column on `step-06-dev` only; no
+persistent prices were populated. `create_order` rejects unexpected fields,
+uses only trusted tenant context, validates the customer and all products,
+rejects missing current prices, snapshots trusted prices into order items and
+performs the order plus all items in one transaction on one client. Ordinary
+failures roll back; uncertain commit outcomes are surfaced without retries.
+
+The development database tests cover success, historical price snapshots,
+invalid customer/product/quantity, missing prices, cross-tenant access,
+unexpected fields, partial-insert rollback, financial precision, annotations,
+and existing business-tool regressions. New orders are not dual-written to
+`staging.flat_sales`; `compare_designs` explains the preserved historical flat
+dataset versus live normalized data.
+
+Validation passed for `typecheck`, `test:typecheck`, `build`,
+`test:order-tools -- --target step-06-dev`,
+`test:business-tools -- --target step-06-dev` and `git diff --check`.
+The full Worker/Vitest suite remains blocked before application tests by the
+known Workerd compatibility-date limitation. Prompt 6 has not started.
 
 ### Prompt 6
 

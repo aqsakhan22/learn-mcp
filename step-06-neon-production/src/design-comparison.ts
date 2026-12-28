@@ -215,6 +215,9 @@ export async function runDesignComparisonInTransaction(client: Client, companyId
       designNotes: [{
         code: "historical_unit_price_intentional",
         text: "unit_price on order_items is an intentional historical sale-price copy, not a normalization anomaly; it preserves the price charged when the sale occurred.",
+      }, {
+        code: "flat_sales_historical_snapshot",
+        text: "staging.flat_sales is preserved historical data and is not dual-written when new normalized orders are created; normalized-only differences can therefore be expected after live orders.",
       }],
   };
 }
