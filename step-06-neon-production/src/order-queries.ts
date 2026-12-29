@@ -143,7 +143,7 @@ type OrderRow = {
   total: string;
 };
 
-const LIST_ORDERS_QUERY = `
+export const LIST_ORDERS_QUERY = `
   SELECT o.order_id,
          o.order_date::text AS order_date,
          c.customer_id,
@@ -229,7 +229,7 @@ type SummaryRow = {
   total: string;
 };
 
-const SUMMARY_QUERIES: Record<z.infer<typeof summaryGroupSchema>, string> = {
+export const SUMMARY_QUERIES: Record<z.infer<typeof summaryGroupSchema>, string> = {
   month: `
     SELECT to_char(date_trunc('month', o.order_date), 'YYYY-MM') AS key,
            to_char(date_trunc('month', o.order_date), 'YYYY-MM') AS label,
@@ -371,66 +371,60 @@ export async function runCreateOrder(
 ): Promise<CreateOrderOutput> {
   if (companyId.length === 0) throw new RecoverableOrderError("A trusted company context is required.");
   const input = normalizedCreateOrderInput(createOrderInputSchema.parse(rawInput));
-  let commitAttempted = false;
-
-  await client.query("BEGIN");
-  try {
-    const customer = await client.query(
+  const customer = await client.query(
       `SELECT customer_id
        FROM public.customers
        WHERE org_id = $1 AND customer_id = $2`,
       [companyId, input.customerId],
     );
-    if (customer.rowCount !== 1) {
-      throw new RecoverableOrderError("The customer was not found in the authenticated company.");
-    }
+  if (customer.rowCount !== 1) {
+    throw new RecoverableOrderError("The customer was not found in the authenticated company.");
+  }
 
-    const productIds = input.items.map((item) => item.productId);
-    const products = await client.query<ProductPriceRow>(
+  const productIds = input.items.map((item) => item.productId);
+  const products = await client.query<ProductPriceRow>(
       `SELECT product_id, current_unit_price::text AS current_unit_price
        FROM public.products
        WHERE org_id = $1 AND product_id = ANY($2::text[])`,
       [companyId, productIds],
     );
-    const productById = new Map(products.rows.map((product) => [product.product_id, product]));
-    if (products.rowCount !== productIds.length) {
-      throw new RecoverableOrderError("One or more products were not found in the authenticated company.");
-    }
-    if (products.rows.some((product) => product.current_unit_price === null)) {
-      throw new RecoverableOrderError("One or more products have no configured current price; no order was created.");
-    }
+  const productById = new Map(products.rows.map((product) => [product.product_id, product]));
+  if (products.rowCount !== productIds.length) {
+    throw new RecoverableOrderError("One or more products were not found in the authenticated company.");
+  }
+  if (products.rows.some((product) => product.current_unit_price === null)) {
+    throw new RecoverableOrderError("One or more products have no configured current price; no order was created.");
+  }
 
-    const orderId = `SO-${crypto.randomUUID()}`;
-    await client.query(
+  const orderId = `SO-${crypto.randomUUID()}`;
+  await client.query(
       `INSERT INTO public.orders (org_id, order_id, order_date, customer_id)
        VALUES ($1, $2, $3::date, $4)`,
       [companyId, orderId, input.orderDate, input.customerId],
     );
 
-    for (const [index, item] of input.items.entries()) {
-      const price = productById.get(item.productId)?.current_unit_price;
-      if (price === null || price === undefined) {
-        throw new RecoverableOrderError("One or more products have no configured current price; no order was created.");
-      }
-      await client.query(
+  for (const [index, item] of input.items.entries()) {
+    const price = productById.get(item.productId)?.current_unit_price;
+    if (price === null || price === undefined) {
+      throw new RecoverableOrderError("One or more products have no configured current price; no order was created.");
+    }
+    await client.query(
         `INSERT INTO public.order_items
            (org_id, order_id, line_number, product_id, unit_price, quantity)
          VALUES ($1, $2, $3, $4, $5::numeric, $6)`,
         [companyId, orderId, index + 1, item.productId, price, item.quantity],
       );
-    }
+  }
 
-    const total = await client.query<OrderTotalRow>(
+  const total = await client.query<OrderTotalRow>(
       `SELECT COALESCE(SUM(unit_price * quantity), 0.00::numeric)::text AS total
        FROM public.order_items
        WHERE org_id = $1 AND order_id = $2`,
       [companyId, orderId],
     );
-    if (total.rowCount !== 1) throw new Error("The order total could not be calculated.");
+  if (total.rowCount !== 1) throw new Error("The order total could not be calculated.");
 
-    commitAttempted = true;
-    await client.query("COMMIT");
-    return {
+  return {
       orderId,
       orderDate: input.orderDate,
       customerId: input.customerId,
@@ -442,14 +436,4 @@ export async function runCreateOrder(
       itemCount: input.items.length,
       total: total.rows[0].total,
     };
-  } catch (error) {
-    if (!commitAttempted) {
-      await client.query("ROLLBACK").catch(() => undefined);
-    }
-    if (error instanceof RecoverableOrderError) throw error;
-    if (commitAttempted) {
-      throw new Error("The order commit outcome is uncertain; do not retry automatically.");
-    }
-    throw error;
-  }
 }

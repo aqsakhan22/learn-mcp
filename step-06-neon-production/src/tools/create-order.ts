@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 
-import { withDatabase } from "../db.js";
+import { forTenant } from "../db.js";
 import {
   createOrderInputSchema,
   createOrderOutputSchema,
@@ -24,7 +24,7 @@ export function registerCreateOrderTool(server: McpServer, requestContext?: Trus
   }, async (input) => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {
-      const result = await withDatabase({ HYPERDRIVE: env.HYPERDRIVE }, (client) =>
+      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE }, requestContext, (client) =>
         runCreateOrder(client, requestContext.companyId, input),
       );
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };

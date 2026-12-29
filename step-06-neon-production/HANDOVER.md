@@ -16,7 +16,7 @@ were not modified. The official Step 06 `README.md` is preserved unchanged.
 | 3. Add branches, connector role and Hyperdrive | Complete. Neon branches, migrations 001–006, connector credentials, the existing production Hyperdrive and the local Hyperdrive binding are verified. |
 | 4. Build list and summary tools | Complete. `list_orders` and `get_sales_summary` use bounded, tenant-scoped, parameterized PostgreSQL queries with pagination and aggregation tests on `step-06-dev`. |
 | 5. Build `create_order` | Complete. Strict validation, trusted current-price snapshots, transactional writes, rollback coverage and approved write annotations are implemented and tested on `step-06-dev`. |
-| 6. Add row-level security and security tests | Not started. The approved plan includes transaction-local tenant context, RLS, data matrix tests and query-level checks. |
+| 6. Add row-level security and security tests | Complete on `step-06-dev`; migration 008, tenant transactions, matrix and query-level checks passed. |
 | 7. Deploy and test | Not complete. Production migrations and credentials are ready, but Hyperdrive, deployment and Claude/ChatGPT testing remain. |
 
 The repository README is the source of truth for the exact prompt sequence.
@@ -217,13 +217,28 @@ Validation passed for `typecheck`, `test:typecheck`, `build`,
 `test:order-tools -- --target step-06-dev`,
 `test:business-tools -- --target step-06-dev` and `git diff --check`.
 The full Worker/Vitest suite remains blocked before application tests by the
-known Workerd compatibility-date limitation. Prompt 6 has not started.
+known Workerd compatibility-date limitation. Prompt 6 is now complete on
+`step-06-dev`; Prompt 7 has not started.
 
 ### Prompt 6
 
-Implement forced RLS on all business tables, the `forTenant` transaction
-helper, transaction-local tenant context and identical not-found behavior.
-Add the official security-gap protections and tests:
+Implemented forced RLS on all business tables, the `forTenant` transaction
+helper and transaction-local tenant context. The production Worker uses the
+helper for every business tool, and `create_order` no longer has a competing
+transaction. `compare_designs` uses a read-only repeatable-read transaction.
+
+Migration 008 was applied to `step-06-dev` only. The connector-role verifier,
+tenant isolation matrix, query-level check, tenant-constraint verifier,
+flat-anomaly demonstration, business-tool tests, order-tool tests, typechecks,
+build and diff check passed. The matrix used unique rollback-scoped tenants,
+verified missing-context fail-closed behavior and detected the three official
+planted-bug experiments. Production was not accessed.
+
+The owner seed script was adapted to set the source and destination tenant
+contexts separately and use parameterized inserts because forced RLS prevents
+cross-tenant `INSERT ... SELECT` under the owner connection. No seed was run.
+
+The original security-gap requirements remain in force:
 
 - data matrix test through the connector role;
 - planted `WITH CHECK` bug caught by the matrix;
@@ -231,6 +246,55 @@ Add the official security-gap protections and tests:
 - planted query missing `org_id` filter, which the matrix cannot catch;
 - separate query-level check that catches the missing-filter bug;
 - remove all planted bugs after verification.
+
+### Prompt 6 final readiness review
+
+Read-only checks on `step-06-dev` confirmed all six business tables have both
+RLS enabled and forced. Every policy has the expected `USING` and `WITH CHECK`
+expression based on transaction-local `app.tenant_id`, and the connector has
+no access to application-schema unsafe views, materialized views or executable
+`SECURITY DEFINER` functions.
+
+The connector and owner now have no effective `TRUNCATE` privilege after
+approved migration 009. FORCE RLS alone did not remove the owner's privilege;
+the explicit ACL revoke did. The owner remains able to intentionally grant it
+back, so the Worker must never use owner credentials.
+
+The business tools all use `forTenant` with the verified request company,
+one transaction client and cleanup. Missing and cross-tenant customer/product
+lookups use the same not-found responses. Production source tools redact raw
+database failures, and `src/sign-up.ts` now maps provider failures to safe
+status-based messages while logging only status/error-type metadata.
+
+The three planted-bug results are recorded: a temporary `WITH CHECK true`
+policy admitted a cross-tenant write and was rolled back; a no-context query
+returned no tenant rows and was caught; a missing `org_id` predicate was
+correctly masked by RLS and was caught by the separate query-level check. No
+planted policy, query or fixture remains.
+
+The Vitest loader now reuses the protected development connector file, verifies
+the expected branch, role and `NOBYPASSRLS`, and injects the URL only into the
+local test process. The missing Hyperdrive binding error is resolved. Vitest
+now reaches Worker startup but remains blocked solely by Workerd rejecting
+required compatibility date `2026-12-28` because it supports only through
+`2026-12-22`.
+The development `.dev.vars` now contains a non-empty `BETTER_AUTH_SECRET`;
+the value was not printed or modified, and the missing-secret warning is gone.
+
+The rollback-safe TRUNCATE experiment showed that revoking TRUNCATE from
+PUBLIC, `neondb_owner` and the connector makes both roles report false for all
+six business tables; rollback restores the owner's true privilege. This result
+was made permanent by migration 009:
+
+```sql
+REVOKE TRUNCATE ON public.customers, public.categories, public.products,
+  public.orders, public.order_items, staging.flat_sales
+  FROM PUBLIC, CURRENT_USER, learn_mcp_step_06_connector;
+```
+
+This preserves ownership and other grants. It must be applied as a new
+numbered migration and followed by effective privilege and denied-operation
+checks.
 
 ### Prompt 7
 
@@ -364,3 +428,24 @@ this step has not yet been committed. A checkpoint commit must contain only
 the source/configuration/tests/documentation listed above. It must not include
 credentials, connection strings, Hyperdrive passwords, local CLI state or
 generated output.
+## Prompt 6 final remediation
+
+Migration `009_revoke_business_truncate.sql` is applied to `step-06-dev`.
+The target and migration owner were verified first. Both actual owner and
+connector connections report TRUNCATE false across all six business tables,
+and rollback-safe real TRUNCATE attempts were denied. Existing DML remains:
+the owner retains SELECT/INSERT/UPDATE/DELETE everywhere; the connector retains
+those four privileges on the five final tables and SELECT-only access to
+`staging.flat_sales`. Ownership was not changed. The owner can still
+intentionally grant privileges back, so the Worker must never use owner
+credentials.
+
+All Prompt 6 development checks passed again after migration 009. The earlier
+root-level NOTES/HANDOVER references were only a reporting mistake; only the
+Step 06 files were changed. `.dev.vars` now contains the local secret, is
+ignored by Git and has mode 600. No secret was printed or modified.
+
+The protected connector loader is fixed. The full Vitest suite now reaches
+Worker startup but remains blocked solely by the unchanged Workerd maximum
+compatibility date `2026-12-22` versus the required `2026-12-28`. No
+dependency, compatibility date or runtime flag was changed.

@@ -10,6 +10,7 @@ import {
 } from "../src/order-queries.js";
 import { runDesignComparisonInTransaction } from "../src/design-comparison.js";
 import { loadTargetEnvironment } from "./load-target-environment.js";
+import { setTenant } from "./tenant-context.js";
 
 const DEV_TARGET = "step-06-dev";
 
@@ -150,7 +151,7 @@ async function runCreateOrderRegressionTests(): Promise<void> {
     await seed(client, first, second);
     await client.query("COMMIT");
     try {
-      const created = await runCreateOrder(client, first, {
+      const created = await runCreateOrderTransaction(client, first, {
         customerId: "prompt4-customer",
         orderDate: "2026-03-04",
         items: [{ productId: "prompt4-product", quantity: 3 }],
@@ -167,42 +168,42 @@ async function runCreateOrderRegressionTests(): Promise<void> {
       equal(snapshot.rows, [{ unit_price: "12.34" }]);
 
       await expectFailure(
-        () => runCreateOrder(client, first, {
+        () => runCreateOrderTransaction(client, first, {
           customerId: "missing-customer",
           items: [{ productId: "prompt4-product", quantity: 1 }],
         }),
         "customer",
       );
       await expectFailure(
-        () => runCreateOrder(client, first, {
+        () => runCreateOrderTransaction(client, first, {
           customerId: "prompt4-customer",
           items: [{ productId: "prompt4-other-product", quantity: 1 }],
         }),
         "products were not found",
       );
       await expectFailure(
-        () => runCreateOrder(client, second, {
+        () => runCreateOrderTransaction(client, second, {
           customerId: "prompt4-customer",
           items: [{ productId: "prompt4-product", quantity: 1 }],
         }),
         "customer",
       );
       await expectFailure(
-        () => runCreateOrder(client, first, {
+        () => runCreateOrderTransaction(client, first, {
           customerId: "prompt4-customer",
           items: [{ productId: "prompt4-no-price", quantity: 1 }],
         }),
         "no configured current price",
       );
       await expectFailure(
-        () => runCreateOrder(client, first, {
+        () => runCreateOrderTransaction(client, first, {
           customerId: "prompt4-customer",
           items: [{ productId: "prompt4-product", quantity: 0 }],
         }),
         "Too small",
       );
       await expectFailure(
-        () => runCreateOrder(client, first, {
+        () => runCreateOrderTransaction(client, first, {
           customerId: "prompt4-customer",
           organizationId: first,
           items: [{ productId: "prompt4-product", quantity: 1, unitPrice: 1 },
@@ -232,7 +233,7 @@ async function runCreateOrderRegressionTests(): Promise<void> {
          FOR EACH ROW EXECUTE FUNCTION pg_temp.prompt5_fail_insert()`,
       );
       await expectFailure(
-        () => runCreateOrder(client, first, {
+        () => runCreateOrderTransaction(client, first, {
           customerId: "prompt4-customer",
           items: [
             { productId: "prompt4-product", quantity: 1 },
@@ -261,6 +262,23 @@ async function runCreateOrderRegressionTests(): Promise<void> {
       await client.query("COMMIT");
     }
   });
+}
+
+async function runCreateOrderTransaction(
+  client: Client,
+  companyId: string,
+  input: Parameters<typeof runCreateOrder>[2],
+): Promise<Awaited<ReturnType<typeof runCreateOrder>>> {
+  await client.query("BEGIN");
+  await setTenant(client, companyId);
+  try {
+    const result = await runCreateOrder(client, companyId, input);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
 }
 
 async function expectFailure(operation: () => Promise<unknown>, expectedText: string): Promise<void> {

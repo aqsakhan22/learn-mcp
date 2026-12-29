@@ -1,30 +1,14 @@
-import { readFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
-import { parse } from "dotenv";
-import { Client } from "pg";
 
 import {
-  DEVELOPMENT_CONNECTOR_FILE,
   DEVELOPMENT_TARGET,
-  verifyDevelopmentConnector,
+  loadDevelopmentConnectorConnectionString,
 } from "./local-development.js";
 
 async function main(): Promise<number> {
-  let connectionString: string | undefined;
+  let connectionString: string;
   try {
-    const fileEnvironment = parse(await readFile(DEVELOPMENT_CONNECTOR_FILE, "utf8"));
-    connectionString = fileEnvironment.DATABASE_URL;
-    if (!connectionString) {
-      throw new Error("The protected development connector file has no DATABASE_URL.");
-    }
-
-    const client = new Client({ connectionString });
-    try {
-      await client.connect();
-      await verifyDevelopmentConnector(client);
-    } finally {
-      await client.end().catch(() => undefined);
-    }
+    connectionString = await loadDevelopmentConnectorConnectionString();
   } catch (error) {
     const message = error instanceof Error ? error.message : "verification failed";
     throw new Error(`Refusing local development: ${message}`);

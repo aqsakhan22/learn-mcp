@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 
-import { withDatabase } from "../db.js";
-import { runDesignComparison, compareDesignsOutputSchema } from "../design-comparison.js";
+import { forTenant } from "../db.js";
+import { runDesignComparisonInTransaction, compareDesignsOutputSchema } from "../design-comparison.js";
 import type { TrustedMcpContext } from "../mcp-auth.js";
 
 function errorResult(message: string) {
@@ -20,8 +20,9 @@ export function registerCompareDesignsTool(server: McpServer, requestContext?: T
   }, async () => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {
-      const result = await withDatabase({ HYPERDRIVE: env.HYPERDRIVE }, (client) =>
-        runDesignComparison(client, requestContext.companyId),
+      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE }, requestContext, (client) =>
+        runDesignComparisonInTransaction(client, requestContext.companyId),
+        { isolationLevel: "repeatable read", readOnly: true },
       );
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
     } catch {

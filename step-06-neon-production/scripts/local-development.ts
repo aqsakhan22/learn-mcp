@@ -1,4 +1,6 @@
-import type { Client } from "pg";
+import { readFile } from "node:fs/promises";
+import { parse } from "dotenv";
+import { Client } from "pg";
 
 export const DEVELOPMENT_TARGET = "step-06-dev" as const;
 export const DEVELOPMENT_BRANCH_ID = "br-polished-sea-bijfzl90" as const;
@@ -38,4 +40,20 @@ export async function verifyDevelopmentConnector(client: Client): Promise<void> 
     throw new Error("Local development connector identity could not be verified.");
   }
   validateDevelopmentConnectorIdentity(result.rows[0]);
+}
+
+/** Load and verify only the protected step-06-dev connector for local tooling. */
+export async function loadDevelopmentConnectorConnectionString(): Promise<string> {
+  const fileEnvironment = parse(await readFile(DEVELOPMENT_CONNECTOR_FILE, "utf8"));
+  const connectionString = fileEnvironment.DATABASE_URL;
+  if (!connectionString) throw new Error("The protected development connector file has no DATABASE_URL.");
+
+  const client = new Client({ connectionString });
+  try {
+    await client.connect();
+    await verifyDevelopmentConnector(client);
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+  return connectionString;
 }

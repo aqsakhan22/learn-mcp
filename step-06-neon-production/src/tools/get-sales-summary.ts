@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 
-import { withDatabase } from "../db.js";
+import { forTenant } from "../db.js";
 import { getSalesSummaryInputSchema, getSalesSummaryOutputSchema, runSalesSummary } from "../order-queries.js";
 import type { TrustedMcpContext } from "../mcp-auth.js";
 
@@ -19,7 +19,7 @@ export function registerGetSalesSummaryTool(server: McpServer, requestContext?: 
   }, async (input) => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {
-      const result = await withDatabase({ HYPERDRIVE: env.HYPERDRIVE }, (client) =>
+      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE }, requestContext, (client) =>
         runSalesSummary(client, requestContext.companyId, input),
       );
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };

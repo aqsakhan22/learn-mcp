@@ -19,6 +19,12 @@ function htmlResponse(body: string, status = 200): Response {
   });
 }
 
+export function signUpFailureMessage(status: number): string {
+  if (status === 409) return "An account with that email already exists.";
+  if (status === 400) return "Please check your name, email and password and try again.";
+  return "Account creation failed. Please try again.";
+}
+
 function renderSignUp(oauthQuery: string, error?: string): Response {
   return htmlResponse(`<!doctype html>
 <html lang="en">
@@ -87,14 +93,10 @@ async function submitSignUp(request: Request): Promise<Response> {
       asResponse: true,
     });
 
-   if (!signUpResponse.ok) {
-  const errorText = await signUpResponse.text();
-
-  return renderSignUp(
-    oauthQuery,
-    `Account creation failed: ${errorText}`,
-  );
-}
+    if (!signUpResponse.ok) {
+      console.warn("Sign-up provider rejected the request.", { status: signUpResponse.status });
+      return renderSignUp(oauthQuery, signUpFailureMessage(signUpResponse.status));
+    }
 
     const headers = new Headers({
       location: `/api/auth/oauth2/authorize?${oauthQuery}`,
@@ -111,13 +113,11 @@ async function submitSignUp(request: Request): Promise<Response> {
       status: 302,
       headers,
     });
-  } catch (error){
-    return renderSignUp(
-    oauthQuery,
-    `Account creation failed: ${
-      error instanceof Error ? error.message : "Unknown error"
-    }`,
-  );
+  } catch (error) {
+    console.warn("Sign-up provider request failed.", {
+      errorType: error instanceof Error ? error.name : "unknown",
+    });
+    return renderSignUp(oauthQuery, signUpFailureMessage(500));
   }
 }
 

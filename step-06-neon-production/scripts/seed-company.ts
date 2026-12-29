@@ -2,6 +2,7 @@ import { deepStrictEqual as deepEqual } from "node:assert/strict";
 import { Client } from "pg";
 
 import { loadTargetEnvironment } from "./load-target-environment.js";
+import { setTenant } from "./tenant-context.js";
 import type { DeploymentTarget } from "./target-environment.js";
 
 // Trusted local administrator script only. This is not an authenticated MCP
@@ -257,69 +258,37 @@ async function assertDestinationIsEmpty(
 
 async function copyCompanyData(
   client: Client,
+  source: Snapshot,
   destinationOrgId: string,
 ): Promise<void> {
-  await client.query(
-    `
-      INSERT INTO staging.flat_sales (
-        org_id, order_id, order_date, line_number, customer_name,
-        customer_email, customer_city, product_name, category_name,
-        unit_price, quantity, products_in_order
-      )
-      SELECT $1, order_id, order_date, line_number, customer_name,
-             customer_email, customer_city, product_name, category_name,
-             unit_price, quantity, products_in_order
-      FROM staging.flat_sales
-      WHERE org_id = $2
-    `,
-    [destinationOrgId, DEMO_ORG_ID],
+  for (const row of source.categories) await client.query(
+    "INSERT INTO public.categories (org_id, category_id, category_name) VALUES ($1, $2, $3)",
+    [destinationOrgId, row.category_id, row.category_name],
   );
-  await client.query(
-    `
-      INSERT INTO public.customers
-        (org_id, customer_id, customer_name, customer_email, customer_city)
-      SELECT $1, customer_id, customer_name, customer_email, customer_city
-      FROM public.customers
-      WHERE org_id = $2
-    `,
-    [destinationOrgId, DEMO_ORG_ID],
+  for (const row of source.customers) await client.query(
+    "INSERT INTO public.customers (org_id, customer_id, customer_name, customer_email, customer_city) VALUES ($1, $2, $3, $4, $5)",
+    [destinationOrgId, row.customer_id, row.customer_name, row.customer_email, row.customer_city],
   );
-  await client.query(
-    `
-      INSERT INTO public.categories (org_id, category_id, category_name)
-      SELECT $1, category_id, category_name
-      FROM public.categories
-      WHERE org_id = $2
-    `,
-    [destinationOrgId, DEMO_ORG_ID],
+  for (const row of source.products) await client.query(
+    "INSERT INTO public.products (org_id, product_id, product_name, category_id) VALUES ($1, $2, $3, $4)",
+    [destinationOrgId, row.product_id, row.product_name, row.category_id],
   );
-  await client.query(
-    `
-      INSERT INTO public.products (org_id, product_id, product_name, category_id)
-      SELECT $1, product_id, product_name, category_id
-      FROM public.products
-      WHERE org_id = $2
-    `,
-    [destinationOrgId, DEMO_ORG_ID],
+  for (const row of source.orders) await client.query(
+    "INSERT INTO public.orders (org_id, order_id, order_date, customer_id) VALUES ($1, $2, $3::date, $4)",
+    [destinationOrgId, row.order_id, row.order_date, row.customer_id],
   );
-  await client.query(
-    `
-      INSERT INTO public.orders (org_id, order_id, order_date, customer_id)
-      SELECT $1, order_id, order_date, customer_id
-      FROM public.orders
-      WHERE org_id = $2
-    `,
-    [destinationOrgId, DEMO_ORG_ID],
+  for (const row of source.orderItems) await client.query(
+    "INSERT INTO public.order_items (org_id, order_id, line_number, product_id, unit_price, quantity) VALUES ($1, $2, $3, $4, $5::numeric, $6)",
+    [destinationOrgId, row.order_id, row.line_number, row.product_id, row.unit_price, row.quantity],
   );
-  await client.query(
-    `
-      INSERT INTO public.order_items
-        (org_id, order_id, line_number, product_id, unit_price, quantity)
-      SELECT $1, order_id, line_number, product_id, unit_price, quantity
-      FROM public.order_items
-      WHERE org_id = $2
-    `,
-    [destinationOrgId, DEMO_ORG_ID],
+  for (const row of source.flatSales) await client.query(
+    `INSERT INTO staging.flat_sales
+      (org_id, order_id, order_date, line_number, customer_name, customer_email,
+       customer_city, product_name, category_name, unit_price, quantity, products_in_order)
+      VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12)`,
+    [destinationOrgId, row.order_id, row.order_date, row.line_number, row.customer_name,
+      row.customer_email, row.customer_city, row.product_name, row.category_name,
+      row.unit_price, row.quantity, row.products_in_order],
   );
 }
 
@@ -395,15 +364,18 @@ async function run(): Promise<void> {
     );
 
     // Capture and validate the demo source inside the transaction.
+    await setTenant(client, DEMO_ORG_ID);
     const originalSummary = await getSummary(client, DEMO_ORG_ID);
     validateDemoSummary(originalSummary);
     originalSnapshot = await getSnapshot(client, DEMO_ORG_ID);
 
+    await setTenant(client, destinationOrgId);
     await assertDestinationIsEmpty(client, destinationOrgId);
-    await copyCompanyData(client, destinationOrgId);
+    await copyCompanyData(client, originalSnapshot, destinationOrgId);
 
-    deepEqual(await getSnapshot(client, DEMO_ORG_ID), originalSnapshot);
     await verifyCopy(client, destinationOrgId, originalSnapshot, originalSummary);
+    await setTenant(client, DEMO_ORG_ID);
+    deepEqual(await getSnapshot(client, DEMO_ORG_ID), originalSnapshot);
 
     commitAttempted = true;
     try {

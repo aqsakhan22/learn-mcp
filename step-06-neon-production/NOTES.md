@@ -358,4 +358,153 @@ the blocked Worker suite is not claimed as passed.
 
 No production business data was accessed, no production migration was run, no
 cloud resource was created, and nothing was deployed, committed or pushed.
-Prompt 6 has not started.
+Prompt 6 implementation is complete on `step-06-dev`; production was not
+accessed and Prompt 7 has not started.
+
+## Prompt 6: forced RLS and tenant-safe transactions
+
+Migration `008_enable_tenant_rls.sql` was applied to `step-06-dev` only. It
+enables and forces RLS on `public.customers`, `public.categories`,
+`public.products`, `public.orders`, `public.order_items` and
+`staging.flat_sales`. One `TO PUBLIC` policy per table uses the same
+transaction-local condition for `USING` and `WITH CHECK`:
+`org_id = current_setting('app.tenant_id', true)`. An absent setting therefore
+fails closed. Migrations 001–007 were not changed.
+
+The Worker now uses one `forTenant` helper for all business tools. It opens a
+single transaction, sets `app.tenant_id` with parameterized `set_config`, runs
+all queries on the same client, commits or rolls back safely, closes the
+connection and reports uncertain commit outcomes without retrying. `create_order`
+no longer owns a competing transaction; `compare_designs` uses the helper's
+repeatable-read, read-only transaction. Trusted company identity still comes
+only from the verified MCP request context, never from tool arguments.
+
+The development connector verifier still passes: the connector has no
+`BYPASSRLS`, unsafe role memberships, schema privileges or `TRUNCATE` rights,
+and no access to unsafe staging objects, views, materialized views or executable
+`SECURITY DEFINER` paths. Existing records-not-found behavior remains generic
+and business errors do not expose credentials, SQL values or raw database
+errors.
+
+Security verification completed on `step-06-dev`:
+
+- `npm run test:tenant-isolation -- --target step-06-dev` passed using the real
+  connector and unique tenants. Overlapping identifiers were isolated across
+  all final business tables; cross-tenant inserts were rejected, hidden
+  updates/deletes affected zero rows, and missing tenant context returned no
+  rows. All fixtures rolled back.
+- The matrix caught the planted `WITH CHECK true` policy experiment and the
+  no-context query experiment. The matrix intentionally could not detect a
+  missing `org_id` predicate because RLS masked it; `npm run test:tenant-queries`
+  separately caught that planted query bug. All planted experiments were
+  disposable and removed by rollback.
+- `npm run test:tenant-constraints -- --target step-06-dev` passed, and the
+  demo-stockroom snapshot remained unchanged.
+- `npm run demo:flat-sales -- --target step-06-dev` passed; every anomaly
+  transaction rolled back.
+- `npm run test:business-tools -- --target step-06-dev` and
+  `npm run test:order-tools -- --target step-06-dev` passed after adapting
+  their transaction assumptions.
+
+The owner seed path now reads the demo tenant under its tenant context and
+writes the destination under the destination context with parameterized
+inserts. This is required by forced RLS; an owner-side cross-tenant
+`INSERT ... SELECT` would fail the policy. No company seed was executed during
+Prompt 6.
+
+Static validation passed: `npm run typecheck`, `npm run test:typecheck`,
+`npm run build`, `npm run test:tenant-queries` and `git diff --check`. The full
+Worker/Vitest suite remains unverified because the installed Workerd runtime
+rejects required compatibility date `2026-12-28` (local support stops at
+`2026-12-22`). No dependency, compatibility date or runtime flag was changed.
+## Prompt 6 final security review
+
+Read-only catalog verification on `step-06-dev` returned PASS for all six
+business tables: RLS is enabled and forced, and each policy has both
+`USING (org_id = current_setting('app.tenant_id', true))` and the identical
+`WITH CHECK` condition. The connector has no effective TRUNCATE privilege,
+no application-schema unsafe view or materialized-view access, and no
+executable application `SECURITY DEFINER` function. PostgreSQL system catalog
+views remain visible as normal database metadata; no application business view
+was exposed.
+
+The owner role initially retained effective TRUNCATE because it owns the
+business tables. FORCE RLS did not remove that privilege. Migration 009 now
+revokes TRUNCATE explicitly while preserving ownership, so both roles pass the
+effective privilege and operation-denial checks.
+
+The business tools use `forTenant` with trusted company context, one client and
+transaction-local cleanup. Missing and cross-tenant customer/product lookups
+return the same not-found messages. Production business-tool errors do not
+return raw database errors, credentials, SQL parameters or business rows.
+`src/sign-up.ts` was hardened: provider failures now produce safe status-based
+messages, while logs contain only status and error-type metadata. Raw Better
+Auth responses and exception messages are no longer forwarded to clients.
+
+Final experiment evidence: the temporary `WITH CHECK true` policy admitted an
+unauthorized write and the matrix caught it; a query without `forTenant` had no
+tenant context and returned no rows; a query missing `org_id` was intentionally
+masked by RLS and the independent query-level check caught it. All policies,
+queries and fixtures used for experiments were disposable or rolled back, and
+the demo dataset remained unchanged.
+
+The Vitest loader now reuses the protected development connector file, verifies
+the expected branch, connector role and `NOBYPASSRLS`, and injects the value
+only into the local test process. The previous missing-Hyperdrive error is
+resolved. Vitest now reaches Worker startup but remains BLOCKED solely because
+Workerd supports only through `2026-12-22`, while the required compatibility
+date is `2026-12-28`. No workaround was applied.
+The development `.dev.vars` now contains a non-empty `BETTER_AUTH_SECRET`;
+its value was not displayed, and the missing-secret warning is resolved.
+
+The rollback-safe TRUNCATE experiment revoked TRUNCATE from PUBLIC,
+`neondb_owner` and the connector for all final tables and `staging.flat_sales`.
+Both roles then reported no effective TRUNCATE privilege; rollback restored the
+owner privilege. Migration 009 made the revoke permanent without changing
+ownership:
+
+```sql
+REVOKE TRUNCATE ON public.customers, public.categories, public.products,
+  public.orders, public.order_items, staging.flat_sales
+  FROM PUBLIC, CURRENT_USER, learn_mcp_step_06_connector;
+```
+
+This keeps ownership unchanged and removes only TRUNCATE grants. It must be
+approved, numbered as a new migration and verified with effective privileges
+and denied-operation tests before Prompt 7.
+## Prompt 6 final remediation
+
+The previous report's links were a reporting mistake: the documentation files
+are [NOTES.md](NOTES.md) and [HANDOVER.md](HANDOVER.md) inside this Step 06
+directory. No root-level `NOTES.md` or `HANDOVER.md` was changed.
+
+Migration `009_revoke_business_truncate.sql` was applied to `step-06-dev` only
+after verifying `DATABASE_TARGET=step-06-dev`, `current_user=neondb_owner`
+and the expected development branch. Migrations 001–008 and table ownership
+were preserved.
+
+Effective privilege and operation checks passed for both actual roles across
+all six business tables. The owner retains SELECT, INSERT, UPDATE and DELETE,
+while TRUNCATE is false. The connector retains SELECT, INSERT, UPDATE and
+DELETE on the five final business tables, SELECT-only access to
+`staging.flat_sales`, and no TRUNCATE privilege. Rollback-safe real TRUNCATE
+attempts were denied for both roles.
+
+The owner remains an administrator and can intentionally grant TRUNCATE back
+later. The Worker must never use owner credentials; it uses only the connector
+through Hyperdrive.
+
+All approved development checks passed after migration 009: connector-role
+verification, tenant-isolation matrix, tenant constraints, business tools,
+order tools, flat anomaly demonstrations, query-level checks, typecheck,
+test:typecheck, build and `git diff --check`. The demo dataset remained
+unchanged and all temporary fixtures rolled back.
+
+The development `.dev.vars` secret is now configured, ignored by Git and mode
+600. Its value was not displayed or modified by Codex.
+
+Vitest loads and verifies the protected development connector, but the full
+suite remains blocked before tests execute because Workerd supports only
+through compatibility date `2026-12-22`, while Step 06 requires `2026-12-28`.
+No dependencies, compatibility date or runtime flags were changed. Prompt 7
+has not started.

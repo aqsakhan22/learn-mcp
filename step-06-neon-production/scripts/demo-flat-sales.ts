@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import { Client } from "pg";
+import { setTenant } from "./tenant-context.js";
 
 config({ path: ".dev.vars" });
 
@@ -37,6 +38,7 @@ function isNotNullViolation(error: unknown): boolean {
 async function demonstrateUpdateAnomaly(client: Client): Promise<void> {
   await client.query("BEGIN");
   try {
+    await setTenant(client, DEMO_ORG_ID);
     const before = await client.query<{ customer_city: string }>(
       "SELECT customer_city FROM staging.flat_sales WHERE org_id = $1 AND customer_email = $2 ORDER BY order_id, line_number",
       [DEMO_ORG_ID, UPDATE_EMAIL],
@@ -64,6 +66,7 @@ async function demonstrateUpdateAnomaly(client: Client): Promise<void> {
 
 async function demonstrateInsertAnomaly(client: Client): Promise<void> {
   await client.query("BEGIN");
+  await setTenant(client, DEMO_ORG_ID);
   await client.query("SAVEPOINT failed_insert");
   try {
     await client.query(
@@ -87,6 +90,7 @@ async function demonstrateInsertAnomaly(client: Client): Promise<void> {
 async function demonstrateDeleteAnomaly(client: Client): Promise<void> {
   await client.query("BEGIN");
   try {
+    await setTenant(client, DEMO_ORG_ID);
     const before = await client.query(
       "SELECT COUNT(*)::integer AS count FROM staging.flat_sales WHERE org_id = $1 AND product_name = $2",
       [DEMO_ORG_ID, DELETE_PRODUCT],
@@ -121,6 +125,8 @@ async function main(): Promise<void> {
 
   try {
     await client.connect();
+    await client.query("BEGIN");
+    await setTenant(client, DEMO_ORG_ID);
     const count = await client.query<{ count: number }>(
       "SELECT COUNT(*)::integer AS count FROM staging.flat_sales WHERE org_id = $1",
       [DEMO_ORG_ID],
@@ -129,6 +135,7 @@ async function main(): Promise<void> {
       throw new Error(`Expected exactly 24 staging rows; found ${count.rows[0]?.count ?? "unknown"}.`);
     }
 
+    await client.query("ROLLBACK");
     await demonstrateUpdateAnomaly(client);
     await demonstrateInsertAnomaly(client);
     await demonstrateDeleteAnomaly(client);
