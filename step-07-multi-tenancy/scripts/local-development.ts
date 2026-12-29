@@ -4,9 +4,12 @@ import { Client } from "pg";
 
 export const DEVELOPMENT_TARGET = "step-07-dev" as const;
 export const DEVELOPMENT_BRANCH_ID = "br-silent-darkness-bif5yf7n" as const;
+export const ENTERPRISE_BRANCH_ID = "br-plain-hat-bsl1h63f" as const;
 export const CONNECTOR_ROLE = "learn_mcp_step_07_connector" as const;
 export const DEVELOPMENT_CONNECTOR_FILE =
-  "/private/tmp/step06-dev-connector.env" as const;
+  "/private/tmp/step07-dev-connector.env" as const;
+export const ENTERPRISE_CONNECTOR_FILE =
+  "/private/tmp/step07-enterprise-connector.env" as const;
 
 export type DevelopmentConnectorIdentity = {
   currentUser: string;
@@ -42,6 +45,23 @@ export async function verifyDevelopmentConnector(client: Client): Promise<void> 
   validateDevelopmentConnectorIdentity(result.rows[0]);
 }
 
+export async function verifyEnterpriseConnector(client: Client): Promise<void> {
+  const result = await client.query<DevelopmentConnectorIdentity>(
+    `SELECT current_user AS "currentUser",
+            current_setting('neon.branch_id', true) AS "branchId",
+            rolbypassrls AS "roleBypassRls"
+     FROM pg_roles
+     WHERE rolname = current_user`,
+  );
+  if (result.rowCount !== 1) {
+    throw new Error("Enterprise connector identity could not be verified.");
+  }
+  const identity = result.rows[0];
+  if (identity.currentUser !== CONNECTOR_ROLE || identity.branchId !== ENTERPRISE_BRANCH_ID || identity.roleBypassRls) {
+    throw new Error("Enterprise local development requires the Step 07 connector on the enterprise branch without BYPASSRLS.");
+  }
+}
+
 /** Load and verify only the protected step-07-dev connector for local tooling. */
 export async function loadDevelopmentConnectorConnectionString(): Promise<string> {
   const fileEnvironment = parse(await readFile(DEVELOPMENT_CONNECTOR_FILE, "utf8"));
@@ -52,6 +72,22 @@ export async function loadDevelopmentConnectorConnectionString(): Promise<string
   try {
     await client.connect();
     await verifyDevelopmentConnector(client);
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+  return connectionString;
+}
+
+/** Load and verify only the protected Step 07 enterprise connector for local tests. */
+export async function loadEnterpriseConnectorConnectionString(): Promise<string> {
+  const fileEnvironment = parse(await readFile(ENTERPRISE_CONNECTOR_FILE, "utf8"));
+  const connectionString = fileEnvironment.DATABASE_URL;
+  if (!connectionString) throw new Error("The protected enterprise connector file has no DATABASE_URL.");
+
+  const client = new Client({ connectionString });
+  try {
+    await client.connect();
+    await verifyEnterpriseConnector(client);
   } finally {
     await client.end().catch(() => undefined);
   }

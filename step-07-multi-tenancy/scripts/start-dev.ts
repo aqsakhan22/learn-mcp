@@ -3,12 +3,15 @@ import { spawn } from "node:child_process";
 import {
   DEVELOPMENT_TARGET,
   loadDevelopmentConnectorConnectionString,
+  loadEnterpriseConnectorConnectionString,
 } from "./local-development.js";
 
 async function main(): Promise<number> {
   let connectionString: string;
+  let enterpriseConnectionString: string;
   try {
     connectionString = await loadDevelopmentConnectorConnectionString();
+    enterpriseConnectionString = await loadEnterpriseConnectorConnectionString();
   } catch (error) {
     const message = error instanceof Error ? error.message : "verification failed";
     throw new Error(`Refusing local development: ${message}`);
@@ -19,6 +22,7 @@ async function main(): Promise<number> {
       ...process.env,
       DATABASE_TARGET: DEVELOPMENT_TARGET,
       HYPERDRIVE_LOCAL_CONNECTION_STRING: connectionString,
+      HYPERDRIVE_ENTERPRISE_LOCAL_CONNECTION_STRING: enterpriseConnectionString,
     },
     stdio: "inherit",
   });

@@ -2,19 +2,33 @@ import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
-import { config } from "dotenv";
+import { config, parse } from "dotenv";
+import { forTenant } from "../src/db.js";
 import { runBusinessQuestion } from "../src/business-queries.js";
 import { runDesignComparisonInTransaction } from "../src/design-comparison.js";
 import { runCreateOrder, runListOrders, runSalesSummary } from "../src/order-queries.js";
 import { setTenant } from "./tenant-context.js";
 
 const TARGET = "step-07-dev";
-const CONNECTOR_FILE = "/private/tmp/step06-dev-connector.env";
+const CONNECTOR_FILE = "/private/tmp/step07-dev-connector.env";
+const ENTERPRISE_CONNECTOR_FILE = "/private/tmp/step07-enterprise-connector.env";
+const ENTERPRISE_OWNER_FILE = "/private/tmp/step07-enterprise-owner.url";
 
 async function connectorUrl(): Promise<string> {
-  const text = await readFile(CONNECTOR_FILE, "utf8");
-  const value = text.split(/\r?\n/).find((line) => line.startsWith("DATABASE_URL="))?.slice(13);
+  const value = parse(await readFile(CONNECTOR_FILE, "utf8")).DATABASE_URL;
   if (!value) throw new Error("Development connector credential is unavailable.");
+  return value;
+}
+
+async function dotenvUrl(file: string): Promise<string> {
+  const value = parse(await readFile(file, "utf8")).DATABASE_URL;
+  if (!value) throw new Error(`Credential file ${file} has no DATABASE_URL.`);
+  return value;
+}
+
+async function rawUrl(file: string): Promise<string> {
+  const value = (await readFile(file, "utf8")).trim();
+  if (!value) throw new Error(`Credential file ${file} is empty.`);
   return value;
 }
 
@@ -36,12 +50,62 @@ async function expectRlsDenied(client: Client, savepoint: string, sql: string, v
   assert.equal(code, "42501", `expected RLS denial, received ${String(code)}`);
 }
 
+async function verifySharedAndDedicatedRouting(): Promise<void> {
+  const dedicatedOrg = `dedicated-isolation-${randomUUID()}`;
+  const sharedOwner = new Client({ connectionString: await dotenvUrl(".dev.vars") });
+  const enterpriseOwner = new Client({ connectionString: await rawUrl(ENTERPRISE_OWNER_FILE) });
+  const environment = {
+    HYPERDRIVE: { connectionString: await connectorUrl() },
+    HYPERDRIVE_ENTERPRISE: { connectionString: await dotenvUrl(ENTERPRISE_CONNECTOR_FILE) },
+  };
+  try {
+    await sharedOwner.connect();
+    await enterpriseOwner.connect();
+    await sharedOwner.query(
+      `INSERT INTO public.tenants (org_id, tier, database_binding_name)
+       VALUES ($1, 'dedicated', 'HYPERDRIVE_ENTERPRISE')`,
+      [dedicatedOrg],
+    );
+    await enterpriseOwner.query("BEGIN");
+    await seedTenant(enterpriseOwner, dedicatedOrg, "Dedicated");
+    await enterpriseOwner.query("COMMIT");
+
+    const sharedRoute = await forTenant(environment, { orgId: "demo-stockroom" }, async (client) =>
+      client.query<{ branch: string; current_user: string }>(
+        "SELECT current_setting('neon.branch_id', true) AS branch, current_user",
+      ).then((result) => result.rows[0]),
+    );
+    const dedicatedRoute = await forTenant(environment, { orgId: dedicatedOrg }, async (client) =>
+      client.query<{ branch: string; current_user: string; tenant: string }>(
+        "SELECT current_setting('neon.branch_id', true) AS branch, current_user, current_setting('app.tenant_id', true) AS tenant",
+      ).then((result) => result.rows[0]),
+    );
+    assert.equal(sharedRoute?.branch, "br-silent-darkness-bif5yf7n");
+    assert.equal(sharedRoute?.current_user, "learn_mcp_step_07_connector");
+    assert.equal(dedicatedRoute?.branch, "br-plain-hat-bsl1h63f");
+    assert.equal(dedicatedRoute?.current_user, "learn_mcp_step_07_connector");
+    assert.equal(dedicatedRoute?.tenant, dedicatedOrg);
+    console.log("Shared and dedicated tenant routing passed with transaction-local tenant context.");
+  } finally {
+    await enterpriseOwner.query("ROLLBACK").catch(() => undefined);
+    await sharedOwner.query("DELETE FROM public.tenants WHERE org_id = $1", [dedicatedOrg]).catch(() => undefined);
+    await enterpriseOwner.query("DELETE FROM public.order_items WHERE org_id = $1", [dedicatedOrg]).catch(() => undefined);
+    await enterpriseOwner.query("DELETE FROM public.orders WHERE org_id = $1", [dedicatedOrg]).catch(() => undefined);
+    await enterpriseOwner.query("DELETE FROM public.products WHERE org_id = $1", [dedicatedOrg]).catch(() => undefined);
+    await enterpriseOwner.query("DELETE FROM public.customers WHERE org_id = $1", [dedicatedOrg]).catch(() => undefined);
+    await enterpriseOwner.query("DELETE FROM public.categories WHERE org_id = $1", [dedicatedOrg]).catch(() => undefined);
+    await sharedOwner.end().catch(() => undefined);
+    await enterpriseOwner.end().catch(() => undefined);
+  }
+}
+
 async function main(): Promise<void> {
   config({ path: ".dev.vars" });
   const targetIndex = process.argv.indexOf("--target");
   if (targetIndex < 0 || process.argv[targetIndex + 1] !== TARGET || process.env.DATABASE_TARGET !== TARGET) throw new Error("Refusing tenant isolation tests unless --target step-07-dev and DATABASE_TARGET=step-07-dev.");
   const first = `matrix-a-${randomUUID()}`;
   const second = `matrix-b-${randomUUID()}`;
+  await verifySharedAndDedicatedRouting();
   const client = new Client({ connectionString: await connectorUrl() });
   let failure: unknown;
   try {

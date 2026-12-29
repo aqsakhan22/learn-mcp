@@ -19,7 +19,7 @@ export function registerGetSalesSummaryTool(server: McpServer, requestContext?: 
   }, async (input) => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {
-      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE }, requestContext, (client) =>
+      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE, HYPERDRIVE_ENTERPRISE: env.HYPERDRIVE_ENTERPRISE }, requestContext, (client) =>
         runSalesSummary(client, requestContext.orgId, input),
       );
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };

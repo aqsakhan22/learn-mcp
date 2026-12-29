@@ -20,7 +20,7 @@ export function registerCompareDesignsTool(server: McpServer, requestContext?: T
   }, async () => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {
-      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE }, requestContext, (client) =>
+      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE, HYPERDRIVE_ENTERPRISE: env.HYPERDRIVE_ENTERPRISE }, requestContext, (client) =>
         runDesignComparisonInTransaction(client, requestContext.orgId),
         { isolationLevel: "repeatable read", readOnly: true },
       );

@@ -24,7 +24,7 @@ export function registerCreateOrderTool(server: McpServer, requestContext?: Trus
   }, async (input) => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {
-      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE }, requestContext, (client) =>
+      const result = await forTenant({ HYPERDRIVE: env.HYPERDRIVE, HYPERDRIVE_ENTERPRISE: env.HYPERDRIVE_ENTERPRISE }, requestContext, (client) =>
         runCreateOrder(client, requestContext.orgId, input),
       );
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };

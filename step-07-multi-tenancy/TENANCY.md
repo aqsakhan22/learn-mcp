@@ -70,7 +70,7 @@ query still uses explicit tenant-aware joins and parameters.
 | Logs | Structured log fields carry the tenant ID only when needed for operations, together with a request ID. Logs must not contain credentials, tokens, SQL parameters or business rows. Any cached or caller-dependent result is private. |
 | Background work | Future queue messages, Workflow runs, tasks and events carry a `TenantEnvelope` containing `orgId`, `userId` and `requestId`. The handler rechecks membership and role before consequential work. |
 | Durable Objects | Future object names are generated with `tenantObjectName(ctx)` so state cannot collide across companies. |
-| Authentication and SSO | Better Auth organizations and memberships remain the authority for company membership. A future company SSO connection is linked to that organization; it does not let a model choose a tenant. |
+| Authentication and SSO | Better Auth organizations and memberships remain the authority for company membership. An optional company SSO connection is linked to that organization; it does not let a model choose a tenant. |
 
 ## Security boundaries
 
@@ -92,16 +92,64 @@ The server sends no email. An invitation may be accepted only by a signed-in
 user whose verified email matches the invitation. The connector OAuth token is
 not treated as a browser session for organization-plugin endpoints.
 
-## Evidence to add in this step
+## Optional company SSO (Prompt 6)
 
-The later tenancy tests will use at least two companies: one Pool/shared tenant
-and one Silo/dedicated tenant. Acting as company A, they will attempt guessed
-order IDs, resource URIs, KV keys, a query with its `WHERE` clause removed,
-switching to a company the user does not belong to, and access after membership
-removal. Every cross-tenant attempt must fail, while same-tenant operations
-continue to work. The tests will also verify that tenant context is cleared
-after commit and rollback and that later requests cannot inherit the previous
-company.
+Company SSO is optional and was not provisioned for this step. No identity
+provider, paid SSO service, client secret or remote authentication resource was
+created. The mandatory learning and design evidence is recorded here so the
+feature can be configured safely when an enterprise customer supplies an
+OIDC provider.
 
-Prompt 2 records the architecture only. Code, tenant routing, company tools,
-SSO and the cross-tenant suite are implemented in later prompts.
+When enabled, Better Auth's SSO plugin links one customer's OIDC provider to
+that customer's Better Auth organization. The provider proves the person's
+identity; the existing organization membership remains the authority for
+whether the person belongs to the company and which role they have. A
+successful SSO sign-in therefore resolves the user, verifies the provider
+issuer and audience, requires the verified email and organization membership,
+then creates the same trusted tenant context used by MCP requests. A provider
+claim or email domain never lets the model select an `orgId`, bypass an
+invitation, or promote a member. New staff enter with the member role unless
+an existing organization-admin workflow grants a different role.
+
+This differs from Step 04: Step 04 established Better Auth as the shared
+OAuth/MCP authorization server and introduced SSO as a general sign-in
+capability. Prompt 6 adds the tenant-specific mapping: each enterprise
+organization owns its provider connection and its membership boundary. A user
+who belongs to two organizations must choose the intended organization during
+the browser sign-in/reconnect flow; the resulting token speaks for one
+organization, and there is no model-facing company-switch tool.
+
+Before enabling this for a real customer, the required review is: read the
+[Better Auth SSO plugin documentation](https://better-auth.com/docs/plugins/sso),
+record the issuer, client ID, redirect URI, audience and verified-email policy
+without storing secrets in the repository, test the organization mapping with
+one member and one non-member, confirm demotion/removal on the next request,
+and verify that a two-organization user cannot carry one organization's token
+into the other. Provider secrets must be supplied through the approved secret
+store only. Until a customer supplies an IdP and approves that configuration,
+the existing Better Auth organization flow is the supported path.
+
+## Prompt 7 isolation evidence
+
+`test/tenancy/whole-server-isolation.test.ts` is the whole-server contract
+suite. It checks every registered tool schema for forbidden company/user
+selectors, confirms that this server exposes no unscoped resources or prompts,
+rejects guessed order IDs and company switches, proves tenant-scoped KV keys,
+requires current membership after removal, refuses all admin tools for a
+member, and checks explicit `org_id` predicates in every reviewed query. The
+existing integration runner also exercises RLS with a removed `WHERE` clause,
+missing tenant context, cross-tenant writes, business tools, order creation,
+and rollback cleanup.
+
+The development integration run passed with two temporary companies: one
+shared and one routed to the existing dedicated enterprise database. It
+verified the connector reached the expected branch for each route, set the
+transaction-local tenant, blocked cross-tenant reads and writes, enforced
+membership removal, caught the planted RLS/query gaps, and rolled back all
+fixtures. The `npm test` suite could not execute its Vitest files because the
+installed Workerd supports only through compatibility date `2026-12-22`, while
+Step 07 must retain `2026-12-29`; this is recorded as blocked, not passed.
+
+Prompt 2 records the architecture, Prompts 3–6 implement the tenant context,
+router, company tools and optional SSO design, and Prompt 7 records the
+whole-server isolation evidence. Prompt 8 is not started.
