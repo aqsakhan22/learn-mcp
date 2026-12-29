@@ -1,0 +1,13 @@
+{
+  "name": "learn-mcp-step-07-enterprise",
+  "origin": {
+    "database": "neondb",
+    "scheme": "postgres",
+    "user": "learn_mcp_step_07_connector",
+    "host": "ep-fragrant-union-bsqb431y.c-7.ap-southeast-1.aws.neon.tech",
+    "port": 5432
+  },
+  "caching": {
+    "disabled": true
+  }
+}

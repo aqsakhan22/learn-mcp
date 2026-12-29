@@ -1,0 +1,20 @@
+# Lesson progress
+- Step: 07 — Multi-Tenant MCP Servers and Databases
+- Status: Prompt 5 complete; Prompt 6 not started
+- Step 06 preserved; Step 07 README unchanged; Prompt 2 decision recorded
+- Prompt 1: copy, Neon branches, D1, connectors and Hyperdrive completed
+- D1 schema: 15 tables verified; connectors TLS-verified with NOBYPASSRLS; Hyperdrive caching disabled
+- Validation: typecheck, build and diff-check passed
+- Decision: Pool/shared RLS by default; Silo/dedicated Neon for enterprise
+- Plan: trusted context, tenant router, scoped keys and background envelopes
+- Prompt 3: tenant context, trusted membership/role lookup and reusable tenant helpers implemented
+- Helpers: `tenantKey`, `tenantObjectName` and `tenantEnvelope` added with delimiter validation
+- Prompt 4: added tenants registry, trusted shared/dedicated router and db:migrate:tenants
+- Prompt 4: added sanitized enterprise Hyperdrive configuration using the restricted Step 07 connector role
+- Finished: dedicated Neon project, restricted connector, migrations 001–010, RLS and TLS verification
+- Finished: enterprise Hyperdrive ID configured; shared production migrations 010–011 recorded as pending
+- Prompt 5: company tools, RLS settings migration, tenant-scoped KV cache and Better Auth member operations added
+- Finished: migration 011 applied to development and enterprise; settings RLS/policy verified
+- Production pending: migrations 010–011 remain unapplied on shared production
+- Prompt 5 complete: SETTINGS KV ID configured; focused checks remain before Prompt 6
+- Handover: `step-07-multi-tenancy/HANDOVER.md` created for home-Mac continuation
