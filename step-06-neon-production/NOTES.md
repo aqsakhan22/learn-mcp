@@ -1,5 +1,10 @@
 # Step 06 Notes
 
+Live server: https://learn-mcp-step-06.aqsakhan-dev.workers.dev/mcp
+Route: On my own
+Hours: in class 0 · at home 3 · total 3
+Practice: 1 D, 2 D, 3 C, 4 C, 5 D, 6 unanswered, 7 A, 8 C, 9 B, 10 A, 11 D, 12 D, 13 unanswered, 14 D, 15 B — completed through guided revision; initial score 13/15; mistakes reviewed.
+
 ## Prompt 1: copied step and authentication database
 
 Step 06 was copied as an independent project from Step 05 using only source
@@ -457,6 +462,56 @@ date is `2026-12-28`. No workaround was applied.
 The development `.dev.vars` now contains a non-empty `BETTER_AUTH_SECRET`;
 its value was not displayed, and the missing-secret warning is resolved.
 
+## Prompt 7 production migration verification
+
+The production owner and connector connections were verified with
+certificate-verified TLS (`sslmode=verify-full`). The production target is
+`step-06`, branch `br-ancient-grass-bimop7a1`, and the verified roles are
+`neondb_owner` and `learn_mcp_step_06_connector`.
+
+The migration runner skipped migrations 001–006 and applied exactly these
+pending migrations:
+
+- `007_add_current_product_price.sql`
+- `008_enable_tenant_rls.sql`
+- `009_revoke_business_truncate.sql`
+
+The final migration history contains 001–009. All six business tables have
+RLS enabled and forced, with the `step06_tenant_isolation` policy using the
+transaction-local `app.tenant_id` for both `USING` and `WITH CHECK`. The
+connector remains `NOBYPASSRLS` and has no unsafe view, materialized-view or
+`SECURITY DEFINER` function access.
+
+Effective privilege checks and twelve rollback-safe TRUNCATE denial tests
+passed for both owner and connector across all six business tables. The owner
+retains ordinary business DML but no effective TRUNCATE grant; ownership still
+allows the owner to grant privileges back deliberately. The connector has
+CRUD on the five normalized tables and SELECT-only access to
+`staging.flat_sales`.
+
+The production isolation test used two unique temporary tenants in a single
+connector transaction. Positive reads worked, cross-tenant reads returned no
+rows, cross-tenant inserts were rejected with SQLSTATE `42501`, cross-tenant
+updates/deletes affected zero rows, missing tenant context failed closed, and
+tenant context was empty after both commit and rollback. All temporary rows
+were rolled back. Empty context is represented by an empty custom setting on
+this PostgreSQL runtime; it does not match any organization and remains
+fail-closed.
+
+The pre-migration baseline remained unchanged: 5 customers, 3 categories, 13
+products, 12 orders, 24 order items, 24 flat-sales rows, 323 units and
+`3631.50` historical revenue. All existing row snapshots matched their
+pre-migration hashes, and all 13 existing products still have NULL
+`current_unit_price` values. No persistent production test data was created.
+
+The connector-role verifier and query-level tenant predicate check passed.
+The current Codex shell is not authenticated to Cloudflare, so Worker
+existence and secret-binding status were not independently queried here.
+Cloudflare account/Hyperdrive/D1 metadata had been verified manually before
+this batch. Production `BETTER_AUTH_SECRET` configuration and Worker
+deployment remain pending; no secret was configured and no deployment was
+performed.
+
 The rollback-safe TRUNCATE experiment revoked TRUNCATE from PUBLIC,
 `neondb_owner` and the connector for all final tables and `staging.flat_sales`.
 Both roles then reported no effective TRUNCATE privilege; rollback restored the
@@ -508,3 +563,49 @@ suite remains blocked before tests execute because Workerd supports only
 through compatibility date `2026-12-22`, while Step 06 requires `2026-12-28`.
 No dependencies, compatibility date or runtime flags were changed. Prompt 7
 has not started.
+
+## Final production and client verification
+
+The Step 06 Worker was deployed at the live URL above. Production migrations
+001–009, the restricted connector role, forced RLS, tenant-isolation checks and
+the production seed were completed and verified. The authenticated company
+received its copied six-table dataset, and the trusted Barcode Scanner price
+was set to `145.00` only for that company.
+
+ChatGPT and Claude OAuth testing passed for pagination, sales summaries and
+order creation. The two intentional test orders were `290.00` and `435.00`.
+The final production totals are 14 orders, 26 order items, 328 units and
+`4356.50` revenue. The demo company and historical `staging.flat_sales` data
+remain unchanged.
+
+Hyperdrive evidence showed 56 queries, reported latency of 7 ms, zero reported
+errors, zero cache hits and caching disabled. The required root screenshots
+`claude.png` and `chatgpt.png`, plus supporting pagination and Hyperdrive
+screenshots, were verified as valid PNG evidence. Before submission, crop any
+fictional customer names or opaque pagination cursors that should not be
+public in the fork.
+
+The work-checker self-test passed 38/38 checks. The saved Step 06 checker
+report records the known local Workerd compatibility-date limitation: the
+normal Vitest Worker suite cannot start because the installed runtime supports
+only through `2026-12-22`, while this step requires `2026-12-28`. The full test
+suite is therefore not claimed as passed.
+
+Remaining submission actions are learner-owned: review the saved checker
+exceptions, commit the final documentation and screenshots, create and push
+the `step-06-done` tag, push the fork, and update the submission form. No
+secret, credential or connection string belongs in the commit.
+
+The learner independently verified the deployed `/mcp` endpoint with `curl`
+on 29 December 2026 at 09:39:04 GMT using normal TLS certificate validation.
+The unauthenticated MCP `initialize` request returned HTTP/2 401 with the
+expected OAuth Bearer challenge and the correct OAuth resource metadata URL.
+`WWW-Authenticate` was exposed through `Access-Control-Expose-Headers`, and
+the JSON-RPC error was `-32000` for a missing authorization header. No
+unauthorized business data was returned.
+
+## Reflection
+
+- What I learned: I learned how tenant isolation works at the database level and how SQL queries, Row-Level Security (RLS), and tenant context help prevent unauthorized access to another company's data. I also learned about Hyperdrive, pagination, and database transactions.
+- What was hard, and how I got past it: I initially found database roles, permissions, and tenant isolation confusing. I improved my understanding through practical examples, guided explanations, and testing the security implementation.
+- What I will learn next on my own: I would like to implement tenant isolation and secure read/write tools in another MCP server independently, with less AI assistance.
