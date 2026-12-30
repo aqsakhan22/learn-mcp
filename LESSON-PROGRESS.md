@@ -1,20 +1,13 @@
 # Lesson progress
 - Step: 07 — Multi-Tenant MCP Servers and Databases
-- Status: Prompt 8 deployed and live ChatGPT verification complete; checkpoint ready for office continuation
-- Step 06 preserved; Step 07 README unchanged; Prompt 2 decision recorded
+- Status: Prompt 8 deployed; Claude/ChatGPT verification and assessment complete
+- Step 06 preserved; Step 07 README unchanged
 - Prompt 1: copy, Neon branches, D1, connectors and Hyperdrive completed
-- D1 schema: 15 tables verified; connectors TLS-verified with NOBYPASSRLS; Hyperdrive caching disabled
-- Validation: earlier typecheck/build passed; current npm test blocked before tests
-- Decision: Pool/shared RLS by default; Silo/dedicated Neon for enterprise
-- Plan: trusted context, tenant router, scoped keys and background envelopes
 - Prompt 3: tenant context, trusted membership/role lookup and reusable tenant helpers implemented
-- Helpers: `tenantKey`, `tenantObjectName` and `tenantEnvelope` added with delimiter validation
-- Prompt 4: added tenants registry, trusted shared/dedicated router and db:migrate:tenants
 - Prompt 4: tenants registry, trusted router, enterprise Hyperdrive and migration runner completed
 - Prompt 5: company tools, settings RLS, tenant KV cache and Better Auth member operations completed
 - Finished: migrations 001–011 applied and verified on development, enterprise and shared production; demo data preserved
 - Prompt 5 checks: settings, admin authorization and cache invalidation passed
-- Connector paths corrected to `/private/tmp/step07-dev-connector.env`
 - Prompt 6: optional per-company OIDC SSO design documented; no provider provisioned
 - Prompt 7: whole-server isolation suite added; dev shared/dedicated integration passed
 - npm test: blocked before tests by Workerd compatibility date; not claimed as passed
@@ -22,7 +15,8 @@
 - Enterprise Verification organization created through Better Auth; existing user verified as `admin`
 - Enterprise routing: `dedicated` to `HYPERDRIVE_ENTERPRISE`; seeded one customer, product and order with quantity 3, unit price `$17.25`, total `$51.75`
 - Live ChatGPT verification: both organizations listed, reconnect to Enterprise Verification succeeded, settings and dedicated business data verified; shared totals and `demo-stockroom` preserved
+- Live Claude verification: cross-company order access refused; non-admin settings update returned HTTP 403
 - Routing fix: all five routed business tools now pass both Hyperdrive bindings; handler regression tests added for shared/dedicated routing and fail-closed behavior
 - Redeployment passed; unauthenticated `/mcp` returned HTTP 401 with the expected OAuth challenge
-- Next: resume at the office by reviewing the checkpoint and remaining evidence tasks; do not create `step-07-done` yet
-- Handover: `step-07-multi-tenancy/HANDOVER.md` created for home-Mac continuation
+- Assessment: Route On my own; 14 independently attempted answers correct; Q10 reviewed
+- Root screenshots and NOTES metadata are complete; tag and submission remain manual

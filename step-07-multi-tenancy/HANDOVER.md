@@ -38,6 +38,9 @@ Completed prompts:
 - Prompt 8 live verification: ChatGPT listed both organizations, reconnected
   specifically as Enterprise Verification, read settings, and verified the
   dedicated tenant's business path after the routing fix.
+- Prompt 8 live verification also passed in Claude: cross-company order access
+  was refused, and a non-admin member received the expected HTTP 403 when
+  calling `update_company_settings`.
 - Routing fix: all five routed business tools now pass both shared and
   enterprise Hyperdrive bindings to `forTenant`; handler regression coverage
   includes shared/dedicated routing and fail-closed behavior.
@@ -156,9 +159,10 @@ After deployment, the live verification plan is:
 
 Deployment verification passed: `/mcp` returned HTTP 401 with the expected
 OAuth protected-resource challenge. Live ChatGPT verification passed for both
-Personal Company and Enterprise Verification. The dedicated business data
-returned the expected one order and `$51.75` total; shared tenant data and
-`demo-stockroom` were preserved.
+Personal Company and Enterprise Verification, and Claude live verification
+passed for the cross-company and member-authorization checks. The dedicated
+business data returned the expected one order and `$51.75` total; shared
+tenant data and `demo-stockroom` were preserved.
 
 The installed `cf` CLI is version 1.0.0. Its deploy syntax supports
 `--dry-run`, `--provision=false`, `--message` and `--prebuilt`. The deployed
@@ -199,6 +203,20 @@ Prompt 7 results:
 
 Prompt 8 deployment and live verification are complete. Prompt 9 does not
 exist in the Step 07 README.
+
+## Final submission evidence
+
+The official practice assessment recorded Route `On my own` and 14
+independently attempted answers correct out of 15; Question 10 was reviewed
+because its answer was revealed before the attempt. Required root screenshots
+`claude.png` and `chatgpt.png` now match their preserved originals under
+`screenshots/`. Claude and ChatGPT cross-company isolation, member HTTP 403
+refusal and dedicated routing verification are documented in `NOTES.md`.
+
+The local Workerd/Vitest compatibility limitation, checker CA-certificate
+limitation, missing local connector-file condition and reviewed security
+false positives remain documented. No secret values or credential files are
+submission files.
 
 ## Office continuation tasks
 
