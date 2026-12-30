@@ -1,0 +1,14 @@
+[
+  { "orgId": "demo-stockroom", "question": "What discount can a new customer receive?", "expected": { "documentId": "discounts", "line": 1 } },
+  { "orgId": "demo-stockroom", "question": "What discount may a manager approve for a repeat customer?", "expected": { "documentId": "discounts", "line": 2 } },
+  { "orgId": "demo-stockroom", "question": "How long can an unopened item be returned?", "expected": { "documentId": "returns", "line": 1 } },
+  { "orgId": "demo-stockroom", "question": "When can defective opened equipment be returned?", "expected": { "documentId": "returns", "line": 2 } },
+  { "orgId": "demo-stockroom", "question": "What payment terms do approved business customers receive?", "expected": { "documentId": "credit-terms", "line": 1 } },
+  { "orgId": "demo-stockroom", "question": "Which warehouse has the largest loading dock?", "expected": "abstain" },
+  { "orgId": "enterprise-verification", "question": "What discount can a new customer receive?", "expected": { "documentId": "discounts", "line": 1 } },
+  { "orgId": "enterprise-verification", "question": "What discount may a manager approve for a repeat customer?", "expected": { "documentId": "discounts", "line": 2 } },
+  { "orgId": "enterprise-verification", "question": "How long can an unopened item be returned?", "expected": { "documentId": "returns", "line": 1 } },
+  { "orgId": "enterprise-verification", "question": "When can defective opened equipment be returned?", "expected": { "documentId": "returns", "line": 2 } },
+  { "orgId": "enterprise-verification", "question": "What payment terms do approved enterprise customers receive?", "expected": { "documentId": "credit-terms", "line": 1 } },
+  { "orgId": "enterprise-verification", "question": "Which warehouse has the largest loading dock?", "expected": "abstain" }
+]

@@ -1,22 +1,19 @@
 # Lesson progress
-- Step: 07 — Multi-Tenant MCP Servers and Databases
-- Status: Prompt 8 deployed; Claude/ChatGPT verification and assessment complete
-- Step 06 preserved; Step 07 README unchanged
-- Prompt 1: copy, Neon branches, D1, connectors and Hyperdrive completed
-- Prompt 3: tenant context, trusted membership/role lookup and reusable tenant helpers implemented
-- Prompt 4: tenants registry, trusted router, enterprise Hyperdrive and migration runner completed
-- Prompt 5: company tools, settings RLS, tenant KV cache and Better Auth member operations completed
-- Finished: migrations 001–011 applied and verified on development, enterprise and shared production; demo data preserved
-- Prompt 5 checks: settings, admin authorization and cache invalidation passed
-- Prompt 6: optional per-company OIDC SSO design documented; no provider provisioned
-- Prompt 7: whole-server isolation suite added; dev shared/dedicated integration passed
-- npm test: blocked before tests by Workerd compatibility date; not claimed as passed
-- Prompt 8: deployed as Worker version `2c6206ed-5e89-4924-b39e-c3062758a9d5` with existing D1, shared Hyperdrive, enterprise Hyperdrive and SETTINGS KV bindings
-- Enterprise Verification organization created through Better Auth; existing user verified as `admin`
-- Enterprise routing: `dedicated` to `HYPERDRIVE_ENTERPRISE`; seeded one customer, product and order with quantity 3, unit price `$17.25`, total `$51.75`
-- Live ChatGPT verification: both organizations listed, reconnect to Enterprise Verification succeeded, settings and dedicated business data verified; shared totals and `demo-stockroom` preserved
-- Live Claude verification: cross-company order access refused; non-admin settings update returned HTTP 403
-- Routing fix: all five routed business tools now pass both Hyperdrive bindings; handler regression tests added for shared/dedicated routing and fail-closed behavior
-- Redeployment passed; unauthenticated `/mcp` returned HTTP 401 with the expected OAuth challenge
-- Assessment: Route On my own; 14 independently attempted answers correct; Q10 reviewed
-- Root screenshots and NOTES metadata are complete; tag and submission remain manual
+- Step: 08 — Semantic Search with pgvector
+- Status: Prompts 1–8 implementation, evaluation and deployment complete; manual client evidence remains
+- Step 07 and all earlier steps preserved; Step 08 README unchanged
+- Created Step 08 Neon branches, D1, SETTINGS KV, Hyperdrive configs, connector role and schema grants
+- Applied inherited-schema correction migration 012 and Step 08 routing/settings grants migration 013
+- Verified connector security, shared/dedicated routing and the rollback-safe tenant-isolation matrix
+- Typecheck, test typecheck, build and git diff --check passed
+- Prompt 8: HNSW/EXPLAIN, cost review, real-vector checks, production deployment and unauthenticated 401 verification complete
+- Retrieval: pgvector/RLS schema, deterministic ingestion, dimensions, citations and isolation verified
+- Tools: policy search, product search and admin document replacement implemented and PostgreSQL-tested
+- Evaluation: real model 10/10 answers and 2/2 abstentions; deterministic offline CI 10/10 and 2/2
+- Live: `learn-mcp-step-08` deployed as version `8502ccf1-6741-4e23-a544-b7a1ec101862`; manual Claude/ChatGPT checklist remains
+- Production onboarding: Personal Company routing, idempotent business seed and real bge-m3 embeddings completed; sales, citations, abstention, product search and cross-tenant checks passed
+- Dedicated onboarding: Enterprise Verification routed to HYPERDRIVE_ENTERPRISE, seeded idempotently and verified with real embeddings, dedicated retrieval and cross-tenant abstention
+- Final review: ChatGPT/Claude evidence, two-member D1 membership, member 403 refusal and policy-preservation checks recorded; official checker self-test 38/38
+- Remaining submission work: root claude.png/chatgpt.png copies, project-defence link, learner metadata/reflection and optional practice assessment
+- Interim submission: hours and learner-approved reflection recorded; practice remains deferred and project defence remains pending home recording
+- Limitation: local Workerd/Vitest compatibility-date blocker remains (`2026-12-30` required, runtime through `2026-12-22`)

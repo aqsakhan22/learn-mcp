@@ -1,0 +1,51 @@
+{
+  "name": "learn-mcp-step-08",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx scripts/start-dev.ts",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:migrate:tenants": "tsx scripts/migrate-tenants.ts",
+    "demo:flat-sales": "tsx scripts/demo-flat-sales.ts",
+    "typecheck": "cf workers types && tsc && tsc --ignoreConfig --noEmit --target ES2022 --module preserve --moduleResolution bundler --strict --isolatedModules --skipLibCheck --types node scripts/embed.ts scripts/eval-retrieval.ts scripts/compare-product-search.ts scripts/test-retrieval-isolation.ts scripts/test-retrieval-tools.ts scripts/verify-tenant-constraints.ts scripts/verify-connector-role.ts scripts/seed-company.ts scripts/test-business-tools.ts scripts/test-order-tools.ts scripts/tenant-context.ts scripts/check-tenant-queries.ts scripts/test-tenant-isolation.ts scripts/migrate.ts scripts/migrate-tenants.ts scripts/migration-runner.ts scripts/target-environment.ts scripts/load-target-environment.ts scripts/local-development.ts scripts/start-dev.ts",
+    "test": "vitest run",
+    "test:typecheck": "tsc -p test/tsconfig.json --noEmit",
+    "test:tenant-constraints": "tsx scripts/verify-tenant-constraints.ts",
+    "test:tenant-queries": "tsx scripts/check-tenant-queries.ts",
+    "test:tenant-isolation": "tsx scripts/test-tenant-isolation.ts",
+    "test:connector-role": "tsx scripts/verify-connector-role.ts",
+    "seed:company": "tsx scripts/seed-company.ts",
+    "test:business-tools": "tsx scripts/test-business-tools.ts",
+    "test:order-tools": "tsx scripts/test-order-tools.ts",
+    "embed": "tsx scripts/embed.ts",
+    "test:retrieval": "tsx scripts/test-retrieval-isolation.ts",
+    "test:retrieval-tools": "tsx scripts/test-retrieval-tools.ts",
+    "eval:retrieval": "tsx scripts/eval-retrieval.ts",
+    "compare:product-search": "tsx scripts/compare-product-search.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "^1.7.31",
+    "@better-auth/mcp": "^1.7.31",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.35.1",
+    "better-auth": "^1.7.31",
+    "pg": "^8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.3",
+    "@cloudflare/vitest-plugin": "1.11.3",
+    "@types/node": "24.19.5",
+    "@types/pg": "^8.23.1",
+    "auth": "^1.7.31",
+    "cf": "1.0.0",
+    "dotenv": "^18.0.10",
+    "tsx": "^4.23.16",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "4.1.12"
+  }
+}

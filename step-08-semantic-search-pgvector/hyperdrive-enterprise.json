@@ -1,0 +1,13 @@
+{
+  "name": "learn-mcp-step-08-enterprise",
+  "origin": {
+    "database": "neondb",
+    "scheme": "postgres",
+    "user": "learn_mcp_step_08_connector",
+    "host": "REPLACE_WITH_STEP_08_ENTERPRISE_NEON_HOST",
+    "port": 5432
+  },
+  "caching": {
+    "disabled": true
+  }
+}
