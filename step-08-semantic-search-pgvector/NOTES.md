@@ -3,7 +3,7 @@
 Live URL: [https://learn-mcp-step-08.aqsakhan-dev.workers.dev/mcp](https://learn-mcp-step-08.aqsakhan-dev.workers.dev/mcp)
 Route: On my own
 Hours: 4
-Practice: deferred; not completed
+Practice: 1 C, 2 B, 3 A, 4 D, 5 C, 6 A, 7 C, 8 B, 9 A, 10 D, 11 C, 12 D, 13 C, 14 C, 15 A
 Project defence: https://drive.google.com/file/d/13HoaWXBxdkhKY44Z31uJnBM5ByeEl2Rl/view?usp=sharing 
 
 ## Final live verification
