@@ -2,7 +2,7 @@
 
 Live URL: [https://learn-mcp-step-08.aqsakhan-dev.workers.dev/mcp](https://learn-mcp-step-08.aqsakhan-dev.workers.dev/mcp)
 Route: On my own
-Hours: in class 0 · at home 4 · total 4
+Hours: 4
 Practice: deferred; not completed
 Project defence: pending home recording
 
