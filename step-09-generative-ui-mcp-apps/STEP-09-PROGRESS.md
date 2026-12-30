@@ -1,0 +1,25 @@
+# Step 09 handoff
+
+- Prompt 1 local copy/setup is complete; React widgets have not started.
+- Source, scripts, migrations, tests, evals and configuration were copied from Step 08.
+- README, notes, screenshots, checker reports, credentials and generated state were excluded.
+- Worker/package/server identifiers now use `learn-mcp-step-09`.
+- Targets are `step-09-dev` and `step-09`; Step 09 resource IDs remain placeholders.
+- Step 09 compatibility date is `2026-12-30`, unchanged from the current UTC date.
+- D1 `learn-mcp-step-09-auth` was created and verified as UUID `7879d42e-7407-445d-a4b1-8a66d638cfe8`.
+- D1 authentication schema was generated locally and remotely verified: 15 tables, 22 indexes.
+- Step 08 resources and earlier steps remain unchanged.
+- Neon read-only preflight found no Step 09 branch or Step 09 connector role.
+- Neon capacity: `learn-mcp-step-05` is 10/10 branches; `learn-mcp-step-07-enterprise` is 2/10.
+- Proposed shared architecture: new project `learn-mcp-step-09` with `step-09` and `step-09-dev`.
+- This avoids the full Step 05 project, but is a quota workaround requiring explicit approval because AGENTS.md literally prefers a branch from Step 08.
+- A new dedicated `step-09-enterprise` branch in the Step 07 enterprise project is compatible if it remains independently routed and secured.
+- It must have its own Step 09 role, credentials, Hyperdrive and verified isolation; no Step 08 branch is reused.
+- No Neon resource was created or modified in this session.
+- The exact next action is creating shared production Neon branch `step-09` from Step 08.
+- Then create `step-09-dev`, restricted Step 09 connector roles and dedicated Step 09 resources.
+- Keep owner and connector credentials in separate mode-600 ignored files; never commit them.
+- Known Workerd compatibility limitation remains; do not change dependencies or compatibility dates.
+- Step 08 video defence recording remains pending and will be completed at home.
+- Suggested checkpoint message: `Prepare Step 09 infrastructure and Prompt 1 baseline`.
+- Pending final cleanup: after all prompts and tests, transfer important findings to `NOTES.md`, remove unnecessary temporary/debugging files, then remove this handoff file.
