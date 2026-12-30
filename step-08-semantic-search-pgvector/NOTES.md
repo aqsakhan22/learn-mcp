@@ -4,7 +4,7 @@ Live URL: [https://learn-mcp-step-08.aqsakhan-dev.workers.dev/mcp](https://learn
 Route: On my own
 Hours: 4
 Practice: deferred; not completed
-Project defence: pending home recording
+Project defence: https://drive.google.com/file/d/13HoaWXBxdkhKY44Z31uJnBM5ByeEl2Rl/view?usp=sharing 
 
 ## Final live verification
 
