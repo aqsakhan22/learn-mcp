@@ -1,10 +1,14 @@
 # Step 08 notes
 
 Live URL: [https://learn-mcp-step-08.aqsakhan-dev.workers.dev/mcp](https://learn-mcp-step-08.aqsakhan-dev.workers.dev/mcp)
+
 Route: On my own
+
 Hours: 4
+
 Practice: 1 C, 2 B, 3 A, 4 D, 5 C, 6 A, 7 C, 8 B, 9 A, 10 D, 11 C, 12 D, 13 C, 14 C, 15 A
-Project defence: https://drive.google.com/file/d/13HoaWXBxdkhKY44Z31uJnBM5ByeEl2Rl/view?usp=sharing 
+
+Project defence: https://drive.google.com/file/d/13HoaWXBxdkhKY44Z31uJnBM5ByeEl2Rl/view?usp=sharing
 
 ## Final live verification
 
@@ -13,9 +17,9 @@ Project defence: https://drive.google.com/file/d/13HoaWXBxdkhKY44Z31uJnBM5ByeEl2
 - The invited member could search policies, but received HTTP 403 for `list_company_members` and `add_policy_document`.
 - Read-only policy verification found only `credit-terms`, `discounts` and `returns` in Enterprise Verification. `member-permission-test` was not created.
 - The official checker self-test passed 38/38. The sealed checker report is `step-check.md`; the separate AI review is `step-check-review.md`.
-- Required screenshots exist under `screenshots/` and are valid PNGs. Their visible evidence includes cited answers and abstentions in Claude and ChatGPT, plus product, document-ingestion, enterprise-isolation and member-refusal evidence. The checker still requires root-level `claude.png` and `chatgpt.png`; those copies have not been created.
+- Required screenshots `claude.png` and `chatgpt.png` are committed in the Step 08 root folder. Additional evidence is preserved under `screenshots/`, including cited answers, abstentions, semantic product search, document ingestion, enterprise isolation and member refusal.
 - The known Workerd/Vitest compatibility limitation remains: local Vitest cannot start the required Worker runtime for compatibility date `2026-12-30`; the installed runtime supports only through `2026-12-22`. This is an environment limitation, not claimed as a passing test suite.
-- Practice questions remain deferred and no score or answers are recorded. No learning hours, route choice, personal reflection or project-defence link was invented.
+- All 15 official practice questions were completed, with 15/15 matching the README answer key. Answers are recorded at the top of this file, along with the project defence video link.
 
 ## Prompt 2: retrieval architecture
 
@@ -34,7 +38,7 @@ Policy documents are split into one numbered passage per rule. Each passage and 
 - Deterministic ingestion completed: 12 policy passages and 13 shared-company product descriptions.
 - Verified vector dimensions, passage line metadata, citation fields and connector-based cross-tenant isolation.
 - `npm run typecheck`, `npm run test:typecheck`, `npm run build` and `git diff --check` passed.
-- Real Workers AI ingestion remains pending until a local `WORKERS_AI_API_TOKEN` is supplied. No token or secret is recorded here.
+- Real Workers AI ingestion was initially deferred until protected credentials were available and was subsequently completed, as documented under Prompt 7. No token or secret is recorded here.
 
 Known Step 08 Workerd/Vitest compatibility limitation remains unchanged.
 
@@ -42,13 +46,14 @@ Known Step 08 Workerd/Vitest compatibility limitation remains unchanged.
 
 `search_sales_policy` and `find_products` use top-three cosine retrieval, explicit tenant predicates, configurable bounded thresholds, citations and abstention. `add_policy_document` is admin-only, validates and chunks numbered rules, embeds before opening the transaction, and atomically replaces one document inside `forTenant()`.
 
-Standalone PostgreSQL tests passed for authorized retrieval, abstention, product search, cross-tenant isolation, member refusal and rollback-safe replacement. The real Workers AI run remains pending; deterministic vectors were used for these tests.
+Standalone PostgreSQL tests passed for authorized retrieval, abstention, product search, cross-tenant isolation, member refusal and rollback-safe replacement. Deterministic vectors were used for these tests. Real Workers AI evaluation was subsequently completed under Prompt 7.
 
 ## Prompt 7 evaluation
 
 - Protected `.env.workers-ai` was used without printing its values. Real `bge-m3` connectivity and ingestion passed in development: 12 policy passages and 13 product descriptions were replaced with real embeddings.
-- Real retrieval evaluation: 10/10 answer cases found in the top three and 2/2 off-topic cases abstained correctly. Thresholds 0.55–0.70 all passed; `0.70` was selected because it was the highest passing candidate.
-- Deterministic offline evaluation: 10/10 answer cases and 2/2 abstentions passed. This mode is isolated from real vectors and is suitable for CI without network access.
+- Real retrieval evaluation: 10/10 answer cases found in the top three and 2/2 off-topic cases abstained correctly. The recorded selected threshold was `0.70`. The original notes report a passing range of 0.55–0.70, but the current evaluation script does not include 0.55 among its candidates; the exact historical sweep range has not been reverified.
+- Deterministic offline evaluation: 10/10 answer cases and 2/2 abstentions passed. This mode is isolated from real vectors and evaluates retrieval without external AI or database access.
+- GitHub Actions CI is configured in `.github/workflows/step-08-retrieval.yml` using Node.js 22, `npm ci` and `npm run eval:retrieval -- --offline`. Local offline evaluation passed with exit code 0, meeting the required 10/10 top-three retrieval and 2/2 abstention scores. Workflow run #1 (commit `2f1b364`) was triggered and last observed queued; successful remote execution is pending verification. The offline check selects the best candidate threshold and uses in-memory ranking, so it does not independently verify production SQL, RLS, or real semantic retrieval at the deployed threshold.
 - Keyword comparison for three exact product-code questions confirmed keyword lookup is better for codes; no hybrid MCP tool was added.
 - After development passed, real embeddings replaced deterministic vectors in the Step 08 production and dedicated enterprise databases. The known Workerd/Vitest compatibility limitation remains unchanged.
 - Real Workers AI ingestion was subsequently completed in development, production and the dedicated database with protected credentials. No token or secret is recorded here.
@@ -56,7 +61,7 @@ Standalone PostgreSQL tests passed for authorized retrieval, abstention, product
 ## Prompt 8: performance, cost and deployment
 
 - `DEFAULT_SEARCH_THRESHOLD` is `0.70` in the shared retrieval implementation and is used consistently by policy and product search unless a bounded caller-supplied threshold overrides it.
-- Read-only checks confirmed real `bge-m3` vectors with dimension 1,024 in production (6 policy passages and 13 product descriptions) and in the dedicated database (6 policy passages; no product rows exist for that tenant). RLS is enabled and forced on the vector-bearing business tables, and the tenant policies use the transaction-local `app.tenant_id`.
+- Read-only checks confirmed real `bge-m3` vectors with dimension 1,024 in production (6 policy passages and 13 product descriptions) and in the dedicated database (6 policy passages; no product rows existed for that tenant at the time of this check; subsequent enterprise onboarding added 13 products). RLS is enabled and forced on the vector-bearing business tables, and the tenant policies use the transaction-local `app.tenant_id`.
 - The HNSW cosine index `policy_passages_embedding_hnsw_idx` exists in each checked database. `EXPLAIN` on the current six-row policy dataset used the primary-key/bitmap path rather than HNSW; this is expected because the dataset is too small for an approximate-nearest-neighbor index to beat a simple scan. HNSW remains the production-ready index as passage volume grows.
 - Vector storage estimate: one `vector(1024)` is approximately 4,096 bytes of raw 32-bit values, so 1,000 vectors are approximately 4 MB before row, TOAST and HNSW index overhead. Actual storage should be measured from PostgreSQL as the corpus grows.
 - Workers AI pricing lists `@cf/baai/bge-m3` at $0.0118 per million input tokens. The estimate is `input_tokens / 1,000,000 * $0.0118`; 1,000 one-token inputs would be about $0.0000118, while actual cost depends on passage and product-description token counts. Retrieval uses the existing Neon/Hyperdrive path; no separate vector service was added. [Cloudflare bge-m3 pricing](https://developers.cloudflare.com/workers-ai/models/bge-m3/) and [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
@@ -74,7 +79,7 @@ For each client, authenticate and select the intended company before testing:
 5. Attempt `add_policy_document` as a member; confirm the clear 403-style refusal.
 6. Confirm policy and product results never contain records from the other company.
 
-These client checks remain manual submission evidence; they are not claimed as completed by this deployment run. The full Vitest suite also remains blocked by the documented Workerd compatibility-date mismatch: the project requires `2026-12-30`, while the installed local runtime supports only through `2026-12-22`. Dependencies, compatibility dates and runtime flags were not changed.
+Manual Claude and ChatGPT functional verification was subsequently completed, with screenshot evidence committed to the repository. The full Vitest suite also remains blocked by the documented Workerd compatibility-date mismatch: the project requires `2026-12-30`, while the installed local runtime supports only through `2026-12-22`. Dependencies, compatibility dates and runtime flags were not changed.
 
 ## Production tenant onboarding
 
