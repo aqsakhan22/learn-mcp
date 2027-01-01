@@ -1,21 +1,24 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { env } from "cloudflare:workers";
 
 import { forTenant } from "../db.js";
 import { getSalesSummaryInputSchema, getSalesSummaryOutputSchema, runSalesSummary } from "../order-queries.js";
 import type { TrustedMcpContext } from "../mcp-auth.js";
+import { WIDGET_RESOURCES } from "../widgets/resources.js";
 
 function errorResult(message: string) {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 }
 
 export function registerGetSalesSummaryTool(server: McpServer, requestContext?: TrustedMcpContext): void {
-  server.registerTool("get_sales_summary", {
+  registerAppTool(server, "get_sales_summary", {
     title: "Get sales summary",
-    description: "Summarize the authenticated company's historical sales totals by month, product or customer. Results are bounded and calculated in PostgreSQL from order item prices stored at the time of each order.",
+    description: "Display a chart and accessible data table of the authenticated company's historical sales totals. Use this when the user asks for sales totals, trends or a breakdown grouped by month, product or customer. Results are bounded and calculated in PostgreSQL from historical order-item prices; this tool is read-only and never changes orders.",
     inputSchema: getSalesSummaryInputSchema,
     outputSchema: getSalesSummaryOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    _meta: { ui: { resourceUri: WIDGET_RESOURCES.salesChart } },
   }, async (input) => {
     if (!requestContext) return errorResult("Forbidden (403): trusted company context is required.");
     try {

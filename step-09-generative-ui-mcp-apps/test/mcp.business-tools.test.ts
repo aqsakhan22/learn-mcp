@@ -19,7 +19,7 @@ async function body(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 
-describe("Prompt 4 read-only business tools", () => {
+describe("business tool metadata and contracts", () => {
   it("discovers describe_schema and answer_business_question as read-only tools", async () => {
     const response = await handler.fetch(request("list", "tools/list", {}));
     const json = await body(response);
@@ -29,11 +29,26 @@ describe("Prompt 4 read-only business tools", () => {
     expect(tools.find((tool) => tool.name === "compare_designs")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((tool) => tool.name === "list_orders")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((tool) => tool.name === "get_sales_summary")?.annotations?.readOnlyHint).toBe(true);
+    expect(tools.find((tool) => tool.name === "open_order_form")?.annotations).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
     expect(tools.find((tool) => tool.name === "create_order")?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
       openWorldHint: false,
+    });
+  });
+
+  it("opens the order form without invoking a database write", async () => {
+    const response = await handler.fetch(request("form", "tools/call", { name: "open_order_form", arguments: {} }));
+    const json = await body(response);
+    expect(json.result).toMatchObject({
+      structuredContent: { ready: true },
+      content: [{ text: "The order form is ready. No order has been created." }],
     });
   });
 

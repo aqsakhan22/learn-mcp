@@ -9,6 +9,7 @@ import { registerGetSalesSummaryTool } from "./tools/get-sales-summary.js";
 import { registerCreateOrderTool } from "./tools/create-order.js";
 import { registerCompanyTools } from "./tools/company-tools.js";
 import { registerRetrievalTools } from "./tools/retrieval-tools.js";
+import { registerWidgetResources } from "./widgets/resources.js";
 import type { TrustedMcpContext } from "./mcp-auth.js";
 
 // Per-request factory: builds a fresh MCP server and registers tools for that
@@ -30,6 +31,7 @@ export function createServer(
   registerCreateOrderTool(server, requestContext);
   registerCompanyTools(server, requestContext);
   registerRetrievalTools(server, requestContext);
+  registerWidgetResources(server);
 
   return server;
 }

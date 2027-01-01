@@ -1,0 +1,176 @@
+:root {
+  color-scheme: light dark;
+  --widget-border: color-mix(in srgb, CanvasText 20%, transparent);
+  --widget-muted: GrayText;
+  --widget-surface: color-mix(in srgb, Canvas 94%, CanvasText 6%);
+  font-family: system-ui, sans-serif;
+  background: Canvas;
+  color: CanvasText;
+}
+
+body {
+  margin: 0;
+  padding: 1rem;
+}
+
+.widget-shell {
+  max-width: 44rem;
+  border: 1px solid var(--widget-border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.eyebrow,
+.status {
+  color: var(--widget-muted);
+  font-size: 0.875rem;
+}
+
+.widget-heading,
+.pagination {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  min-width: 32rem;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--widget-border);
+  padding: 0.65rem 0.5rem;
+  text-align: left;
+}
+
+th {
+  background: var(--widget-surface);
+}
+
+button {
+  background: CanvasText;
+  border: 0;
+  border-radius: 0.4rem;
+  color: Canvas;
+  cursor: pointer;
+  padding: 0.55rem 0.8rem;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+button:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+
+.error-state {
+  color: #b42318;
+}
+
+.sr-only {
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  width: 1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+html.dark .error-state {
+  color: #ffb4ab;
+}
+
+.chart {
+  display: grid;
+  gap: 0.7rem;
+  margin: 1rem 0;
+}
+
+.chart-row {
+  align-items: center;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(6rem, 10rem) 1fr minmax(5rem, auto);
+}
+
+.chart-label,
+.chart-value {
+  overflow-wrap: anywhere;
+}
+
+.chart-value {
+  text-align: right;
+}
+
+.chart-track {
+  background: var(--widget-surface);
+  border-radius: 999px;
+  height: 0.8rem;
+  overflow: hidden;
+}
+
+.chart-bar {
+  background: Highlight;
+  display: block;
+  height: 100%;
+}
+
+form,
+fieldset {
+  display: grid;
+  gap: 0.7rem;
+}
+
+fieldset {
+  border: 1px solid var(--widget-border);
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  padding: 0.8rem;
+}
+
+input {
+  background: Canvas;
+  border: 1px solid var(--widget-border);
+  border-radius: 0.4rem;
+  color: CanvasText;
+  padding: 0.55rem;
+}
+
+input:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+
+.form-row {
+  align-items: center;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: auto minmax(8rem, 1fr) auto minmax(5rem, 8rem) auto;
+}
+
+.success-state {
+  color: #087443;
+}
+
+html.dark .success-state {
+  color: #8ce0b0;
+}
+
+.eyebrow {
+  margin-top: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}

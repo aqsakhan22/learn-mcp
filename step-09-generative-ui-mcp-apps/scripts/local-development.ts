@@ -3,8 +3,8 @@ import { parse } from "dotenv";
 import { Client } from "pg";
 
 export const DEVELOPMENT_TARGET = "step-09-dev" as const;
-export const DEVELOPMENT_BRANCH_ID = "REPLACE_WITH_STEP_09_DEV_BRANCH_ID" as const;
-export const ENTERPRISE_BRANCH_ID = "REPLACE_WITH_STEP_09_ENTERPRISE_BRANCH_ID" as const;
+export const DEVELOPMENT_BRANCH_ID = "br-damp-cloud-brwyfiv3" as const;
+export const ENTERPRISE_BRANCH_ID = "br-aged-butterfly-bsi9j228" as const;
 export const CONNECTOR_ROLE = "learn_mcp_step_09_connector" as const;
 export const DEVELOPMENT_CONNECTOR_FILE =
   "/private/tmp/step09-dev-connector.env" as const;

@@ -12,19 +12,19 @@ export default defineConfig({
         id: "7879d42e-7407-445d-a4b1-8a66d638cfe8",
       }),
       HYPERDRIVE: bindings.hyperdrive({
-        id: "REPLACE_WITH_STEP_09_SHARED_HYPERDRIVE_ID",
+        id: "80cdd2b448fa460aae2976fe075f84b8",
         dev: {
           connectionString: process.env.HYPERDRIVE_LOCAL_CONNECTION_STRING,
         },
       }),
       HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
-        id: "REPLACE_WITH_STEP_09_ENTERPRISE_HYPERDRIVE_ID",
+        id: "40e4bb354a7a4ad184bf7ff8a6da7931",
         dev: {
           connectionString: process.env.HYPERDRIVE_ENTERPRISE_LOCAL_CONNECTION_STRING,
         },
       }),
       SETTINGS: bindings.kv({
-        id: "REPLACE_WITH_STEP_09_SETTINGS_KV_ID",
+        id: "f8dfb10c37244ef685d3e3a489f737f9",
       }),
       AI: bindings.ai(),
       BETTER_AUTH_SECRET: bindings.secret(),

@@ -10,4 +10,4 @@ SELECT DISTINCT org_id, 'shared', 'HYPERDRIVE'
 FROM public.customers
 ON CONFLICT (org_id) DO NOTHING;
 
-GRANT SELECT ON public.tenants TO learn_mcp_step_08_connector;
+GRANT SELECT ON public.tenants TO learn_mcp_step_09_connector;
